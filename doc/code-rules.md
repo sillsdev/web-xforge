@@ -32,7 +32,7 @@ For more information, see the [architecture](architecture.md) overview.
 
 ## Code comments
 
-- All classes and interfaces should have a comment to briefly explain why it is there and what its purpose is in the overall system, even if it seems obvious.
+- All classes and interfaces should have a comment to briefly explain why it is there and what its purpose is in the overall system, even if it seems obvious. TestEnvironment classes are an exception and do not require a class comment.
 - Please do not fail to add a comment to any classes or interfaces that are created. All classes and interfaces should have a comment.
 
 ## TypeScript language
