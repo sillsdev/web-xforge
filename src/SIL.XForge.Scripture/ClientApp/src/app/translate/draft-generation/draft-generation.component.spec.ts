@@ -33,7 +33,6 @@ import { BuildDto } from '../../machine-api/build-dto';
 import { BuildStates } from '../../machine-api/build-states';
 import { ProgressService } from '../../shared/progress-service/progress.service';
 import { NllbLanguageService } from '../nllb-language.service';
-import { StartBuildResult } from './draft-generation';
 import { DraftGenerationComponent } from './draft-generation.component';
 import { DraftGenerationService } from './draft-generation.service';
 import { DraftHandlingService } from './draft-handling.service';
@@ -76,7 +75,6 @@ describe('DraftGenerationComponent', () => {
 
   class TestEnvironment {
     readonly testOnlineStatusService: TestOnlineStatusService;
-    readonly startedOrActiveBuild$ = new Subject<StartBuildResult>();
     component!: DraftGenerationComponent;
     fixture!: ComponentFixture<DraftGenerationComponent>;
 
@@ -131,7 +129,6 @@ describe('DraftGenerationComponent', () => {
       ]);
       mockDraftGenerationService = jasmine.createSpyObj<DraftGenerationService>(
         [
-          'startBuildOrGetActiveBuild',
           'cancelBuild',
           'getBuildHistory',
           'getBuildProgress',
@@ -143,7 +140,6 @@ describe('DraftGenerationComponent', () => {
       );
       TestEnvironment.initProject('user01');
 
-      mockDraftGenerationService.startBuildOrGetActiveBuild.and.returnValue(this.startedOrActiveBuild$);
       mockDraftGenerationService.getBuildHistory.and.returnValue(of([buildDto]));
       mockDraftGenerationService.getBuildProgress.and.returnValue(of(buildDto));
       mockDraftGenerationService.pollBuildProgress.and.returnValue(of(buildDto));
@@ -244,16 +240,8 @@ describe('DraftGenerationComponent', () => {
       return this.getElementByTestId('configure-button');
     }
 
-    get downloadButton(): HTMLElement | null {
-      return (this.fixture.nativeElement as HTMLElement).querySelector('app-draft-download-button');
-    }
-
     get offlineTextElement(): HTMLElement | null {
       return (this.fixture.nativeElement as HTMLElement).querySelector('.offline-text');
-    }
-
-    get preGenerationStepper(): HTMLElement | null {
-      return (this.fixture.nativeElement as HTMLElement).querySelector('app-draft-generation-steps');
     }
 
     get signupResponseEmail(): HTMLElement | null {
@@ -747,6 +735,49 @@ describe('DraftGenerationComponent', () => {
     });
 
     describe('synchronization', () => {
+      it('should track whether the current project is not syncing', fakeAsync(() => {
+        const env = new TestEnvironment();
+        env.fixture.detectChanges();
+        tick();
+
+        expect(env.component.isSyncing()).toBe(false);
+      }));
+
+      it('should track whether the current project is syncing', fakeAsync(() => {
+        const projectDoc: SFProjectProfileDoc = {
+          data: createTestProjectProfile({
+            writingSystem: {
+              tag: 'xyz'
+            },
+            translateConfig: {
+              projectType: ProjectType.BackTranslation,
+              source: {
+                projectRef: 'testSourceProjectId',
+                writingSystem: {
+                  tag: 'en'
+                }
+              }
+            },
+            sync: {
+              queuedCount: 1
+            }
+          })
+        } as SFProjectProfileDoc;
+        const env = new TestEnvironment(() => {
+          mockActivatedProjectService = jasmine.createSpyObj('ActivatedProjectService', [''], {
+            projectId: projectId,
+            projectId$: of(projectId),
+            projectDoc: projectDoc,
+            projectDoc$: of(projectDoc),
+            changes$: of(projectDoc)
+          });
+        });
+        env.fixture.detectChanges();
+        tick();
+
+        expect(env.component.isSyncing()).toBe(true);
+      }));
+
       describe('synchronization failed warning', () => {
         let env: TestEnvironment;
 
