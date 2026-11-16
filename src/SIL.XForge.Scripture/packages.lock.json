@@ -108,9 +108,9 @@
       },
       "SIL.Machine": {
         "type": "Direct",
-        "requested": "[3.9.5, )",
-        "resolved": "3.9.5",
-        "contentHash": "gkeD142+lU//3PizwYWNFCPBSnpEjaLm0WIiMc7MVThKWQZpERaXzXNkFfLFjPSWprJuiyzlcPLHMKPU/b2k3Q==",
+        "requested": "[3.9.7, )",
+        "resolved": "3.9.7",
+        "contentHash": "buUH2nB+nVJpai45Nex1X/+uAVMNbWD+RNZH/DC1H4gEM5In9+B8iPjAYv/oU508rv5Clc7+lbAtdRNlGRnYgg==",
         "dependencies": {
           "CaseExtensions": "1.1.0",
           "Newtonsoft.Json": "13.0.4",
