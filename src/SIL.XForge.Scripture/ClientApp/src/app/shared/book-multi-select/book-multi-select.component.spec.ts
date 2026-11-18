@@ -1,11 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { anything, mock, verify, when } from 'ts-mockito';
+import { I18nService } from 'xforge-common/i18n.service';
 import { OnlineStatusService } from 'xforge-common/online-status.service';
 import { provideTestOnlineStatus } from 'xforge-common/test-online-status-providers';
 import { TestOnlineStatusService } from 'xforge-common/test-online-status.service';
-import { anything, mock, verify, when } from 'ts-mockito';
-import { I18nService } from 'xforge-common/i18n.service';
 import { configureTestingModule, getTestTranslocoModule } from 'xforge-common/test-utils';
-import { ProgressService, ProjectProgress } from '../progress-service/progress.service';
+import { BookProgress, ChapterProgress, ProgressService, ProjectProgress } from '../progress-service/progress.service';
 import { Book } from './book-multi-select';
 import { BookMultiSelectComponent } from './book-multi-select.component';
 
@@ -49,13 +49,13 @@ describe('BookMultiSelectComponent', () => {
     ];
     when(mockedProgressService.getProgress(anything(), anything())).thenResolve(
       new ProjectProgress([
-        { bookId: 'GEN', verseSegments: 0, blankVerseSegments: 0 },
-        { bookId: 'EXO', verseSegments: 10_000, blankVerseSegments: 8_500 },
-        { bookId: 'LEV', verseSegments: 10_000, blankVerseSegments: 7_000 },
-        { bookId: 'MAT', verseSegments: 10_000, blankVerseSegments: 5_500 },
-        { bookId: 'LUK', verseSegments: 10_000, blankVerseSegments: 4_000 },
-        { bookId: 'TOB', verseSegments: 10_000, blankVerseSegments: 2_000 },
-        { bookId: 'WIS', verseSegments: 10_000, blankVerseSegments: 0 }
+        new BookProgress('GEN', [new ChapterProgress(1, 0, 0)]),
+        new BookProgress('EXO', [new ChapterProgress(1, 1_500, 10_000)]),
+        new BookProgress('LEV', [new ChapterProgress(1, 3_000, 10_000)]),
+        new BookProgress('MAT', [new ChapterProgress(1, 4_500, 10_000)]),
+        new BookProgress('LUK', [new ChapterProgress(1, 6_000, 10_000)]),
+        new BookProgress('TOB', [new ChapterProgress(1, 8_000, 10_000)]),
+        new BookProgress('WIS', [new ChapterProgress(1, 10_000, 10_000)])
       ])
     );
     when(mockedI18nService.localeCode).thenReturn('en');

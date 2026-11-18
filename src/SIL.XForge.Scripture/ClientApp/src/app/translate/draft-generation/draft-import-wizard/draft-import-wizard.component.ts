@@ -1,5 +1,5 @@
 import { StepperSelectionEvent } from '@angular/cdk/stepper';
-import { AsyncPipe } from '@angular/common';
+import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, Inject, OnInit, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -33,13 +33,13 @@ import { SelectableProject } from '../../../core/models/selectable-project';
 import { SFProjectDoc } from '../../../core/models/sf-project-doc';
 import { roleCanEditTexts } from '../../../core/models/sf-project-role-info';
 import { SFProjectUserConfigDoc } from '../../../core/models/sf-project-user-config-doc';
-import { TextDoc, TextDocId } from '../../../core/models/text-doc';
 import { ParatextService } from '../../../core/paratext.service';
 import { SFProjectService } from '../../../core/sf-project.service';
 import { TextDocService } from '../../../core/text-doc.service';
 import { BuildDto } from '../../../machine-api/build-dto';
 import { ProjectSelectComponent } from '../../../project-select/project-select.component';
 import { NoticeComponent } from '../../../shared/notice/notice.component';
+import { BookProgress, ProgressService, ProjectProgress } from '../../../shared/progress-service/progress.service';
 import { ChapterSet, VerboseScriptureRange } from '../../../shared/scripture-range';
 import { booksFromScriptureRange, projectLabel } from '../../../shared/utils';
 import { SyncProgressComponent } from '../../../sync/sync-progress/sync-progress.component';
@@ -109,6 +109,33 @@ export enum DraftApplyStatus {
 }
 
 /**
+ * The target project's progress, which the overwrite check is run on, together with how fetching it is going. The
+ * wizard only moves towards the import once it is `loaded`.
+ */
+type TargetProgressState =
+  /** Nothing has been fetched: no target project is selected, it is not connected yet, or the user cannot edit it. */
+  | { status: 'notRequested' }
+  | { status: 'loading' }
+  /** The fetch failed. A notice with a Retry button is shown. */
+  | { status: 'failed' }
+  | { status: 'loaded'; progress: ProjectProgress };
+
+/**
+ * The chapters of a book that hold any translated verse. Any existing text warrants the overwrite warning, unlike the
+ * higher bar the new draft wizard uses to decide which chapters count as having content. Chapters whose verses hold
+ * only notes (footnotes or cross references) deliberately get no warning, even though the import replaces them,
+ * because such notes usually come from copying another project's verse structure when the project was set up and
+ * are incidental.
+ *
+ * @param bookProgress The book's progress in the target project, or undefined if the project does not have the book.
+ */
+function getChaptersWithText(bookProgress: BookProgress | undefined): number[] {
+  return (bookProgress?.chapters ?? [])
+    .filter(chapter => chapter.translatedVerses > 0)
+    .map(chapter => chapter.chapterNumber);
+}
+
+/**
  * Multi-step wizard dialog for importing drafts to a project.
  * Guides users through project selection, optional connection, book selection,
  * overwrite confirmation, import progress, and sync completion.
@@ -130,6 +157,7 @@ export enum DraftApplyStatus {
     MatStepperIcon,
     MatStepperNext,
     MatStepperPrevious,
+    NgTemplateOutlet,
     TranslocoModule,
     TranslocoMarkupComponent,
     DisplayConfidenceComponent,
@@ -158,7 +186,7 @@ export class DraftImportWizardComponent implements OnInit {
   canEditProject = true;
   projectLoadingFailed = false;
   sourceProjectId?: string;
-  cannotAdvanceFromProjectSelection = false;
+  triedToAdvanceTooSoon = false;
   draftHasLowConfidence = false;
   bookNameWithLowConfidence: string = '';
   booksWithLowConfidence: string[] = [];
@@ -321,6 +349,7 @@ export class DraftImportWizardComponent implements OnInit {
     private readonly paratextService: ParatextService,
     private readonly draftNotificationService: DraftNotificationService,
     private readonly projectService: SFProjectService,
+    private readonly progressService: ProgressService,
     private readonly textDocService: TextDocService,
     readonly i18n: I18nService,
     private readonly locationService: LocationService,
@@ -353,6 +382,24 @@ export class DraftImportWizardComponent implements OnInit {
   private readonly draftedScriptureRange: VerboseScriptureRange;
 
   /**
+   * The target project's progress, fetched when the project is loaded (on selection, and after connecting it). Only
+   * {@link loadTargetProgress} and {@link clearTargetProgress} change it.
+   */
+  private targetProgress: TargetProgressState = { status: 'notRequested' };
+
+  /**
+   * Whether the target project's progress failed to load. While true, a notice with a Retry button is shown and the
+   * wizard does not move towards the import, because the import must not go ahead without the overwrite check.
+   */
+  get targetProgressFailedToLoad(): boolean {
+    return this.targetProgress.status === 'failed';
+  }
+
+  get targetProgressLoaded(): boolean {
+    return this.targetProgress.status === 'loaded';
+  }
+
+  /**
    * The chapter numbers drafted for the given book, or `null` when the whole book was drafted (no chapter detail, e.g.
    * a legacy build or a book-level range). `null` means "do not scope to specific chapters".
    */
@@ -372,8 +419,15 @@ export class DraftImportWizardComponent implements OnInit {
     return this._selectedBooks;
   }
 
-  get projectReadyToImport(): boolean {
-    return this.projectSelectionForm.valid && !this.isConnecting && !this.isImporting && !this.isLoadingProject;
+  get readyToAdvanceFromProjectSelection(): boolean {
+    return (
+      this.projectSelectionForm.valid &&
+      !this.isConnecting &&
+      !this.isImporting &&
+      !this.isLoadingProject &&
+      // A project that still needs connecting has nothing more to load until it's connected
+      (this.needsConnection || this.targetProgressLoaded)
+    );
   }
 
   get singleBookName(): string {
@@ -540,7 +594,9 @@ export class DraftImportWizardComponent implements OnInit {
       this.targetProjectDoc$.next(undefined);
     }
 
-    await this.analyzeBooksForOverwriteConfirmation();
+    // Drop progress held for a previous load, so the overwrite check sees the project as it is now
+    this.clearTargetProgress();
+    if (this.canEditProject) await this.loadTargetProgress();
   }
 
   private async ensureProjectExists(): Promise<boolean> {
@@ -561,12 +617,17 @@ export class DraftImportWizardComponent implements OnInit {
 
   private resetProjectValidation(): void {
     this.canEditProject = true;
+    this.clearTargetProgress();
   }
 
   onBookCheckboxChange(book: BookForImport, checked: boolean): void {
     book.selected = checked;
     this.resetImportState();
-    void this.analyzeBooksForOverwriteConfirmation();
+    this.countSelectedBooksWithLowConfidence();
+    // If the progress is being fetched again, there is nothing to check against yet. The check runs when it arrives.
+    if (this.targetProgress.status === 'loaded') {
+      this.analyzeBooksForOverwriteConfirmation(this.targetProgress.progress);
+    }
   }
 
   /** The label for a book's checkbox: the book name, or "Book 1-3, 7" when only some chapters were drafted. */
@@ -576,11 +637,11 @@ export class DraftImportWizardComponent implements OnInit {
   }
 
   async advanceFromProjectSelection(): Promise<void> {
-    if (!this.projectReadyToImport) {
-      this.cannotAdvanceFromProjectSelection = true;
+    if (!this.readyToAdvanceFromProjectSelection) {
+      this.triedToAdvanceTooSoon = true;
       return;
     } else {
-      this.cannotAdvanceFromProjectSelection = false;
+      this.triedToAdvanceTooSoon = false;
     }
 
     // If project needs connection, advance to connection step (targetProjectId may be undefined)
@@ -591,7 +652,7 @@ export class DraftImportWizardComponent implements OnInit {
 
     // For connected projects, ensure we have a targetProjectId before proceeding
     if (this.targetProjectId == null) {
-      this.cannotAdvanceFromProjectSelection = true;
+      this.triedToAdvanceTooSoon = true;
       return;
     }
 
@@ -602,21 +663,50 @@ export class DraftImportWizardComponent implements OnInit {
       return;
     }
 
-    await this.analyzeBooksForOverwriteConfirmation();
-
     this.stepper?.next();
     this.isLoadingProject = false;
   }
 
-  private async analyzeBooksForOverwriteConfirmation(): Promise<void> {
-    if (this.targetProjectId == null) return;
+  retryLoadingTargetProgress(): void {
+    void this.loadTargetProgress();
+  }
 
+  /**
+   * Fetches the target project's progress and runs the overwrite check on it. Requests fresh progress instead of a
+   * cached copy, since it's used to warn about, and prevent accidentally overwriting, chapters that already have text.
+   */
+  private async loadTargetProgress(): Promise<void> {
+    const projectId: string | undefined = this.targetProjectId;
+    if (projectId == null) return;
+    this.targetProgress = { status: 'loading' };
+
+    let progress: ProjectProgress;
+    try {
+      progress = await this.progressService.getProgress(projectId, { maxStalenessMs: 0 });
+    } catch {
+      if (projectId === this.targetProjectId) this.targetProgress = { status: 'failed' };
+      return;
+    }
+    // Ignore the result if the user chose another project while it was being fetched
+    if (projectId !== this.targetProjectId) return;
+    this.targetProgress = { status: 'loaded', progress };
+    this.countSelectedBooksWithLowConfidence();
+    this.analyzeBooksForOverwriteConfirmation(progress);
+  }
+
+  private clearTargetProgress(): void {
+    this.targetProgress = { status: 'notRequested' };
+  }
+
+  /**
+   * Works out which of the books to import already have text in the target project, and so whether to ask the user to
+   * confirm overwriting it.
+   */
+  private analyzeBooksForOverwriteConfirmation(targetProgress: ProjectProgress): void {
     this.booksWithExistingText = [];
-    const booksToCheck: BookForImport[] = this.booksToImport;
-
-    this.selectedBooksWithLowConfidence = 0;
-    for (const book of booksToCheck) {
-      let chapterNumbersWithText: number[] = await this.getChaptersWithText(book.bookNum);
+    for (const book of this.booksToImport) {
+      const bookProgress: BookProgress | undefined = targetProgress.books.find(b => b.bookId === book.bookId);
+      let chapterNumbersWithText: number[] = getChaptersWithText(bookProgress);
       // Only warn about chapters we will actually overwrite: the drafted chapters that already have target text. For a
       // whole-book draft (draftedChapters == null) every existing chapter is in scope, as before.
       const draftedChapters = this.draftedChaptersForBook(book.bookNum);
@@ -630,40 +720,20 @@ export class DraftImportWizardComponent implements OnInit {
           chapterNumbersWithText
         });
       }
-
-      if (this.booksWithLowConfidence.includes(book.bookId)) {
-        this.bookNameWithLowConfidence = this.i18n.localizeBook(book.bookId);
-        this.selectedBooksWithLowConfidence++;
-      }
     }
 
     this.showOverwriteConfirmation = this.booksWithExistingText.length > 0;
   }
 
-  private async getChaptersWithText(bookNum: number): Promise<number[]> {
-    if (this.targetProjectId == null) return [];
-
-    const project = this.targetProjectDoc$.value?.data;
-    if (project == null) return [];
-
-    const targetBook = project.texts.find(t => t.bookNum === bookNum);
-    if (targetBook == null) return [];
-
-    const chaptersWithText: number[] = [];
-    for (const chapter of targetBook.chapters) {
-      const textDocId = new TextDocId(this.targetProjectId, bookNum, chapter.number);
-      const hasText: boolean = await this.hasTextInChapter(textDocId);
-      if (hasText) {
-        chaptersWithText.push(chapter.number);
+  /** Counts the books to import that have low confidence, for the notice on the book selection step. */
+  private countSelectedBooksWithLowConfidence(): void {
+    this.selectedBooksWithLowConfidence = 0;
+    for (const book of this.booksToImport) {
+      if (this.booksWithLowConfidence.includes(book.bookId)) {
+        this.bookNameWithLowConfidence = this.i18n.localizeBook(book.bookId);
+        this.selectedBooksWithLowConfidence++;
       }
     }
-
-    return chaptersWithText;
-  }
-
-  private async hasTextInChapter(textDocId: TextDocId): Promise<boolean> {
-    const textDoc: TextDoc = await this.projectService.getText(textDocId);
-    return textDoc.getNonEmptyVerses().length > 0;
   }
 
   async startImport(): Promise<void> {
