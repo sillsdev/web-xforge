@@ -310,7 +310,11 @@ export class RealtimeServer extends ShareDB {
         // Should not happen. ShareDB only begins reading a connection's messages once the connect middleware has
         // finished, which is where the session is set.
         const reason = '403: Request arrived without a connection session.';
-        RealtimeServer.refuse(context.agent, typeof collection === 'string' ? collection : undefined, reason);
+        RealtimeServer.logRequestRefused(
+          context.agent,
+          typeof collection === 'string' ? collection : undefined,
+          reason
+        );
         done(reason);
       } else if (typeof collection !== 'string') {
         done();
@@ -318,7 +322,7 @@ export class RealtimeServer extends ShareDB {
         // ShareDB would pass any name on to the database, where the read rules cannot help because they only see the
         // snapshots a request produces. The collections kept out of ShareDB on purpose, such as the secrets, stay out.
         const reason = `403: Unknown collection: ${collection}`;
-        RealtimeServer.refuse(context.agent, collection, reason);
+        RealtimeServer.logRequestRefused(context.agent, collection, reason);
         done(reason);
       } else if (SNAPSHOT_REQUEST_ACTIONS.includes(request.a)) {
         // A snapshot request can read any past version of a doc. For a projection it answers with the whole backing
@@ -333,7 +337,7 @@ export class RealtimeServer extends ShareDB {
           done();
         } else {
           const reason = `403: Snapshot request ${request.a} is not allowed for collection: ${collection}`;
-          RealtimeServer.refuse(context.agent, collection, reason);
+          RealtimeServer.logRequestRefused(context.agent, collection, reason);
           done(reason);
         }
       } else {
@@ -346,13 +350,13 @@ export class RealtimeServer extends ShareDB {
       const disallowed: string | undefined = findDisallowedQueryOperator(context.query);
       if (disallowed != null) {
         const reason = `403: Query operator is not allowed: ${disallowed}`;
-        RealtimeServer.refuse(context.agent, context.index, reason);
+        RealtimeServer.logRequestRefused(context.agent, context.index, reason);
         done(reason);
       } else if (session == null) {
         // Whether a query is allowed cannot be decided without knowing who is asking, and the rules are given the
         // session to decide with.
         const reason = '403: Query arrived without a connection session.';
-        RealtimeServer.refuse(context.agent, context.index, reason);
+        RealtimeServer.logRequestRefused(context.agent, context.index, reason);
         done(reason);
       } else if (session.isServer || isDocIdExistenceQuery(context.query)) {
         // The existence check is not up to the query rules, because the client sends it for a doc of any collection it
@@ -368,7 +372,7 @@ export class RealtimeServer extends ShareDB {
               done();
             } else {
               const reason = `403: Query is not allowed for collection: ${context.index}`;
-              RealtimeServer.refuse(context.agent, context.index, reason);
+              RealtimeServer.logRequestRefused(context.agent, context.index, reason);
               done(reason);
             }
           })
@@ -947,7 +951,11 @@ export class RealtimeServer extends ShareDB {
    * Reports a request the server decided to refuse. A client request is reported when it arrives rather than when it
    * is answered, so without this the log would not say which requests were turned away.
    */
-  private static refuse(agent: ShareDB.Agent | undefined, collection: string | undefined, reason: string): void {
+  private static logRequestRefused(
+    agent: ShareDB.Agent | undefined,
+    collection: string | undefined,
+    reason: string
+  ): void {
     ActivityLogger.instance.log('requestRefused', {
       clientId: agent?.clientId,
       userId: agent?.connectSession?.userId,
