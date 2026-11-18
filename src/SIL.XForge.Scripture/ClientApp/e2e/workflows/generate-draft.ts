@@ -36,8 +36,9 @@ const AN_UNDRAFTED_CHAPTER = 33;
 const WHOLE_BOOK_NAME = 'Daniel (Hebrew)';
 const WHOLE_BOOK_CHAPTERS = '1-12';
 
-// Books selected for training. The New Testament is complete in the target project. Used to check that the training
-// selection is remembered when returning to the wizard.
+// Books selected for training. The New Testament is complete in the target project, so on the project's first draft
+// the wizard may already have selected its books. Used to check that the training selection is remembered when
+// returning to the wizard.
 const TRAINING_NT_BOOKS = ['Matthew', 'Mark'];
 // A training book deliberately left unselected. It must still be unselected when returning to the wizard.
 const UNSELECTED_TRAINING_BOOK = 'Luke';
@@ -214,8 +215,9 @@ async function selectTrainingData(page: Page, user: UserEmulator, context: Scree
   const bookSelects = page.locator('app-book-multi-select');
   const targetBookSelect = bookSelects.first();
   for (const book of TRAINING_NT_BOOKS) {
-    await user.click(targetBookSelect.getByRole('option', { name: book, exact: true }));
+    await setBookSelected(user, targetBookSelect, book, true);
   }
+  await setBookSelected(user, targetBookSelect, UNSELECTED_TRAINING_BOOK, false);
 
   // Selecting a book in the target project automatically selects it in each reference project.
   const sourceCount = await bookSelects.count();
@@ -452,6 +454,26 @@ async function verifyRememberedSelectionsOnReturn(
   await expect(fileCheckbox).not.toBeChecked();
 
   await screenshot(page, { pageName: 'generate_draft_remembered_selections', ...context });
+}
+
+/**
+ * Makes a book selected or unselected in a book selector, clicking it only if it is not already in that state. The
+ * state a book starts in depends on the project's content, because the wizard selects the training books that appear
+ * complete when a project has no earlier selection.
+ */
+async function setBookSelected(
+  user: UserEmulator,
+  bookSelect: Locator,
+  book: string,
+  selected: boolean
+): Promise<void> {
+  const option = bookSelect.getByRole('option', { name: book, exact: true });
+  await expect(option).toBeVisible();
+  const isSelected: boolean = (await option.getAttribute('aria-selected')) === 'true';
+  if (isSelected !== selected) {
+    await user.click(option);
+  }
+  await expectBookSelected(bookSelect, book, selected);
 }
 
 async function expectBookSelected(bookSelect: Locator, book: string, selected: boolean): Promise<void> {
