@@ -22,7 +22,12 @@ import { configureTestingModule, getTestTranslocoModule } from 'xforge-common/te
 import { UserService } from 'xforge-common/user.service';
 import { SFProjectProfileDoc } from '../../core/models/sf-project-profile-doc';
 import { SF_TYPE_REGISTRY } from '../../core/models/sf-type-registry';
-import { ProgressService, ProjectProgress } from '../../shared/progress-service/progress.service';
+import {
+  BookProgress,
+  ChapterProgress,
+  ProgressService,
+  ProjectProgress
+} from '../../shared/progress-service/progress.service';
 import { FontUnsupportedMessageComponent } from '../font-unsupported-message/font-unsupported-message.component';
 import { TranslateOverviewComponent } from './translate-overview.component';
 
@@ -69,10 +74,10 @@ describe('TranslateOverviewComponent', () => {
 
     expect(env.progressTitle.textContent).toContain('Progress');
     expect(env.component.projectProgress?.books.length).toEqual(4);
-    env.expectContainsTextProgress(0, 'Matthew', '10 of 20 segments');
-    env.expectContainsTextProgress(1, 'Mark', '10 of 20 segments');
-    env.expectContainsTextProgress(2, 'Luke', '10 of 20 segments');
-    env.expectContainsTextProgress(3, 'John', '10 of 20 segments');
+    env.expectContainsTextProgress(0, 'Matthew', '10 of 20 verses');
+    env.expectContainsTextProgress(1, 'Mark', '10 of 20 verses');
+    env.expectContainsTextProgress(2, 'Luke', '10 of 20 verses');
+    env.expectContainsTextProgress(3, 'John', '10 of 30 verses');
 
     discardPeriodicTasks();
   }));
@@ -94,10 +99,11 @@ class TestEnvironment {
     when(mockedActivatedRoute.snapshot).thenReturn({} as any); // just needs to not be null/undefined
     when(mockedProgressService.getProgress(anything(), anything())).thenResolve(
       new ProjectProgress([
-        { bookId: 'MAT', verseSegments: 20, blankVerseSegments: 10 },
-        { bookId: 'MRK', verseSegments: 20, blankVerseSegments: 10 },
-        { bookId: 'LUK', verseSegments: 20, blankVerseSegments: 10 },
-        { bookId: 'JHN', verseSegments: 20, blankVerseSegments: 10 }
+        new BookProgress('MAT', [new ChapterProgress(1, 10, 20)]),
+        new BookProgress('MRK', [new ChapterProgress(1, 10, 20)]),
+        new BookProgress('LUK', [new ChapterProgress(1, 10, 20)]),
+        // John has 10 more verses in a chapter that is missing from the project
+        new BookProgress('JHN', [new ChapterProgress(1, 10, 20)], 10)
       ])
     );
 

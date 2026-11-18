@@ -16,7 +16,12 @@ import { ProjectNotificationService } from '../../../core/project-notification.s
 import { SFProjectService } from '../../../core/sf-project.service';
 import { TextDocService } from '../../../core/text-doc.service';
 import { BuildDto } from '../../../machine-api/build-dto';
-import { ProgressService, ProjectProgress } from '../../../shared/progress-service/progress.service';
+import {
+  BookProgress,
+  ChapterProgress,
+  ProgressService,
+  ProjectProgress
+} from '../../../shared/progress-service/progress.service';
 import { DraftNotificationService } from '../draft-notification.service';
 import {
   BookForImport,
@@ -429,11 +434,11 @@ function setUpMocks(args: DraftImportWizardComponentState): void {
   );
   when(mockProgressService.getProgress(anything(), anything())).thenResolve(
     new ProjectProgress([
-      { bookId: 'GEN', verseSegments: 100, blankVerseSegments: 0 },
-      { bookId: 'EXO', verseSegments: 100, blankVerseSegments: 0 },
-      { bookId: 'LEV', verseSegments: 100, blankVerseSegments: 100 },
-      { bookId: 'NUM', verseSegments: 22, blankVerseSegments: 2 },
-      { bookId: 'DEU', verseSegments: 0, blankVerseSegments: 0 }
+      new BookProgress('GEN', [new ChapterProgress(1, 100, 100)]),
+      new BookProgress('EXO', [new ChapterProgress(1, 100, 100)]),
+      new BookProgress('LEV', [new ChapterProgress(1, 0, 100)]),
+      new BookProgress('NUM', [new ChapterProgress(1, 20, 22)]),
+      new BookProgress('DEU', [])
     ])
   );
 }
