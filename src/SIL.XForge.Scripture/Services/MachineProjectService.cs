@@ -1111,17 +1111,12 @@ public class MachineProjectService(
             ],
         };
 
-        // TODO: We will need the final model name from the research team
-        const string modelName = "openai/gpt-example";
-
         // Handle LLM configuration
-        if (buildConfig.DraftingEngine == DraftingEngine.Llm)
+        // We do not specify the model, as Serval will choose the best, and the serval admin can override via the build
+        // options "model": "model/name-goes-here" for LLM and "post_edit_model": "model/name-goes-here" for NMT+LLM
+        if (buildConfig.DraftingEngine == DraftingEngine.NmtWithLlmPostProcessing)
         {
-            translationBuildConfig.Model = modelName;
-        }
-        else if (buildConfig.DraftingEngine == DraftingEngine.NmtWithLlmPostProcessing)
-        {
-            translationBuildConfig.Enhancements = [new EnhancementConfig { Type = "polish", Model = modelName }];
+            translationBuildConfig.Enhancements = [new EnhancementConfig { Type = "polish" }];
         }
 
         // The legacy draft UI does not specify an explicit target training range, so it is derived here from the
