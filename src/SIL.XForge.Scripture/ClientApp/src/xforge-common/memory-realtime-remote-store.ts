@@ -2,7 +2,7 @@ import { cloneDeep, isEqual } from 'lodash-es';
 import * as OTJson0 from 'ot-json0';
 import { EMPTY, Subject } from 'rxjs';
 import { OTType, types } from 'sharedb/lib/client';
-import { Callback, LocalPresence, Presence } from 'sharedb/lib/sharedb';
+import { Callback, LocalPresence, Op, Presence } from 'sharedb/lib/sharedb';
 import { Snapshot } from './models/snapshot';
 import { performQuery, QueryParameters } from './query-parameters';
 import { RealtimeDocAdapter, RealtimeQueryAdapter, RealtimeRemoteStore } from './realtime-remote-store';
@@ -96,6 +96,10 @@ export class MemoryRealtimeDocAdapter implements RealtimeDocAdapter {
   subscribed: boolean = false;
   version: number = -1;
   private _previousSnapshot: Snapshot;
+  /** The ops that the next subscribe catches the doc up with, as the server's catch-up ops would. */
+  private pendingCatchUpOnSubscribe?: Op[][];
+  /** The current snapshot that the next subscribe replaces the doc's data with. */
+  private snapshotOnSubscribe?: { version: number; data: any };
 
   constructor(
     public readonly collection: string,
@@ -124,7 +128,16 @@ export class MemoryRealtimeDocAdapter implements RealtimeDocAdapter {
     return Promise.resolve();
   }
 
-  ingestSnapshot(_snapshot: Snapshot): Promise<void> {
+  /**
+   * Loads a snapshot into a doc that holds no data yet. Note that various ShareDB behaviours are not implemented here in
+   * the memory adapter.
+   */
+  ingestSnapshot(snapshot: Snapshot): Promise<void> {
+    if (this.data == null) {
+      this.data = snapshot.data;
+      this.version = snapshot.v ?? this.version;
+      this.type = types.map[snapshot.type] ?? this.type;
+    }
     return Promise.resolve();
   }
 
@@ -136,9 +149,52 @@ export class MemoryRealtimeDocAdapter implements RealtimeDocAdapter {
     this.paused = false;
   }
 
-  subscribe(): Promise<void> {
+  async subscribe(): Promise<void> {
+    const catchUpOps: Op[][] | undefined = this.pendingCatchUpOnSubscribe;
+    this.pendingCatchUpOnSubscribe = undefined;
+    if (catchUpOps != null) {
+      // As with ShareDB, the catch-up ops arrive while the subscribe is in flight, before the subscribe is answered.
+      await MemoryRealtimeDocAdapter.nextMacrotask();
+      for (const op of catchUpOps) {
+        this.applyRemoteOp(op);
+      }
+      await MemoryRealtimeDocAdapter.nextMacrotask();
+    }
+    const snapshot: { version: number; data: any } | undefined = this.snapshotOnSubscribe;
+    this.snapshotOnSubscribe = undefined;
+    if (snapshot != null) {
+      // As the ShareDB adapter does when the server refuses to catch the doc up: it gets the current snapshot instead,
+      // replaces the doc's data with it, and reports the doc as created again, or as deleted when the snapshot is of a
+      // deleted doc.
+      await MemoryRealtimeDocAdapter.nextMacrotask();
+      this.data = snapshot.data;
+      this.version = snapshot.version;
+      this.subscribed = true;
+      if (snapshot.data == null) {
+        this.type = undefined;
+        this.emitDelete();
+      } else {
+        this.emitCreate();
+      }
+      return;
+    }
     this.subscribed = true;
-    return Promise.resolve();
+  }
+
+  /**
+   * Makes the next subscribe replace the doc's data with the given snapshot, as the ShareDB adapter does when the server
+   * refuses to catch the doc up. With data undefined, the snapshot is of a deleted doc.
+   */
+  replaceWithSnapshotOnNextSubscribe(version: number, data: any): void {
+    this.snapshotOnSubscribe = { version: version, data: data };
+  }
+
+  /**
+   * Makes the next subscribe catch the doc up with the given ops, which are applied one at a time, as the server's
+   * catch-up ops would be.
+   */
+  catchUpOnNextSubscribe(ops: Op[][]): void {
+    this.pendingCatchUpOnSubscribe = ops;
   }
 
   submitOp(op: any, source?: any): Promise<void> {
@@ -197,6 +253,32 @@ export class MemoryRealtimeDocAdapter implements RealtimeDocAdapter {
 
   emitDelete(): void {
     this.delete$.next();
+  }
+
+  /**
+   * Applies an op from the server to the doc, as ShareDB does: the op and the pending ops are transformed against each
+   * other (the pending ops are already applied to the data), and then the transformed op is applied.
+   */
+  private applyRemoteOp(op: any): void {
+    if (this.type == null) {
+      throw new Error('The doc has not been loaded.');
+    }
+    for (const pendingOp of this.pendingOps) {
+      const transformedPendingOp: any = this.type.transform(pendingOp.op, op, 'left');
+      op = this.type.transform(op, pendingOp.op, 'right');
+      pendingOp.op = transformedPendingOp;
+    }
+    this.data = this.type.apply(this.data, op);
+    this.version++;
+    this.emitChange(op);
+    this.emitRemoteChange(op);
+  }
+
+  /**
+   * Resolves once other timers and promise chains have had a chance to run, as they would during a network round trip.
+   */
+  private static nextMacrotask(): Promise<void> {
+    return new Promise<void>(resolve => setTimeout(resolve));
   }
 }
 

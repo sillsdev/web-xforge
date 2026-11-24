@@ -1,10 +1,12 @@
 import Ajv from 'ajv';
 import ajvBsonType from 'ajv-bsontype';
-import { Db } from 'mongodb';
+import { Collection, Db, Document } from 'mongodb';
 import ShareDB from 'sharedb';
 import shareDBAccess from 'sharedb-access';
+import type ShareDbMongo from 'sharedb-mongo';
 import { Connection, Doc, RawOp } from 'sharedb/lib/client';
 import { ActivityLogger } from './activity-logger';
+import { CATCH_UP_VERSION_TOO_OLD_ERROR_CODE } from './catch-up-errors';
 import { ConnectSession } from './connect-session';
 import { Project } from './models/project';
 import { SchemaProperties, ValidationSchema } from './models/validation-schema';
@@ -15,6 +17,8 @@ import { createFetchQuery, docFetch } from './utils/sharedb-utils';
 
 export const XF_USER_ID_CLAIM = 'http://xforge.org/userid';
 export const XF_ROLE_CLAIM = 'http://xforge.org/role';
+
+const DAY_MS: number = 24 * 60 * 60 * 1000;
 
 /** The actions sent by `Connection.fetchSnapshot` (`nf`, by version) and `fetchSnapshotByTimestamp` (`nt`). */
 const SNAPSHOT_REQUEST_ACTIONS: string[] = ['nf', 'nt'];
@@ -124,6 +128,87 @@ export function isDocIdExistenceQuery(query: unknown): boolean {
     countKeys[0] === 'applySkipLimit' &&
     (count as Record<string, unknown>).applySkipLimit === true
   );
+}
+
+/** Single-doc actions that, given a version, catch the doc up with the ops committed since that version. */
+const CATCH_UP_DOC_ACTIONS: string[] = ['s', 'f'];
+/** Bulk actions that, given a map of doc id to version, catch each doc up with the ops committed since its version. */
+const CATCH_UP_BULK_ACTIONS: string[] = ['bs', 'bf'];
+
+/** A client's request to catch docs up with the ops committed since the versions the client holds. */
+interface CatchUpRequest {
+  action: string;
+  collection: string;
+  /** The version each doc is to be caught up from, keyed by doc id. */
+  versions: Map<string, number>;
+  /** A bulk request's own map of doc id to version. A doc deleted from this map is taken out of the request. */
+  bulkVersions?: Record<string, unknown>;
+}
+
+/**
+ * Returns the docs that a request asks to have caught up with ops, and the version each is to be caught up from.
+ * Returns undefined for a request that does not ask for ops, such as a subscribe or fetch without a version, which is
+ * answered with the doc's current snapshot.
+ */
+function parseCatchUpRequest(request: unknown): CatchUpRequest | undefined {
+  if (!isRecord(request)) {
+    return undefined;
+  }
+  const { a: action, c: collection, d: id, v: version, b: bulk } = request;
+  if (typeof action !== 'string' || typeof collection !== 'string') {
+    return undefined;
+  }
+  // Single-doc request
+  if (CATCH_UP_DOC_ACTIONS.includes(action) && typeof id === 'string' && typeof version === 'number') {
+    return { action: action, collection: collection, versions: new Map([[id, version]]) };
+  }
+  if (CATCH_UP_BULK_ACTIONS.includes(action)) {
+    return parseBulkCatchUpRequest(action, collection, bulk);
+  }
+  return undefined;
+}
+
+/**
+ * Returns the docs that a bulk request asks to have caught up with ops, and the version each is to be caught up from,
+ * as parseCatchUpRequest does for any request.
+ */
+function parseBulkCatchUpRequest(action: string, collection: string, bulk: unknown): CatchUpRequest | undefined {
+  // If `bulk` is an Array, the request is wanting snapshots for the doc ids, not caught up with ops.
+  if (Array.isArray(bulk)) {
+    return undefined;
+  }
+  // A map of doc id to version asks for each doc to be caught up from its version.
+  if (isRecord(bulk)) {
+    const versions = new Map<string, number>();
+    for (const [docId, version] of Object.entries(bulk)) {
+      if (typeof version === 'number') {
+        versions.set(docId, version);
+      } else if (version == null) {
+        // ShareDB server reads a version of null in the map as version 0, which would mean it would need to send every
+        // op of the doc. (ShareDB client never sends a null version in a map, but another client could.)
+        versions.set(docId, 0);
+      }
+    }
+    return versions.size > 0
+      ? { action: action, collection: collection, versions: versions, bulkVersions: bulk }
+      : undefined;
+  }
+  return undefined;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value != null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * A database adapter that gives access to the MongoDB collection holding a ShareDB collection's ops, as sharedb-mongo
+ * does. The database is recognized by having that method, rather than by being a ShareDbMongo, so that the tests' memory
+ * database can stand in for sharedb-mongo (see OpCollectionDB in test-utils).
+ */
+type OpCollectionSource = Pick<ShareDbMongo, 'getOpCollection'>;
+
+function isOpCollectionSource(db: unknown): db is OpCollectionSource {
+  return db != null && typeof db === 'object' && 'getOpCollection' in db && typeof db.getOpCollection === 'function';
 }
 
 /**
@@ -257,6 +342,11 @@ export interface RealtimeServer extends ShareDB, shareDBAccess.AccessControlBack
 export class RealtimeServer extends ShareDB {
   /* eslint-enable @typescript-eslint/no-unsafe-declaration-merging */
   private readonly docServices = new Map<string, DocService>();
+  /**
+   * For each connection, the docs that the connection may catch up once from a version, however old the version, keyed
+   * by collection and doc id (see allowCatchUpForResentOp).
+   */
+  private readonly allowedCatchUpVersions = new WeakMap<ShareDB.Agent, Map<string, number>>();
   /** Keyed by the name a client addresses, which is a collection or a projection. See allowQuery. */
   private readonly queryRules = new Map<string, QueryRule>();
   private defaultConnection?: Connection;
@@ -343,6 +433,18 @@ export class RealtimeServer extends ShareDB {
       } else {
         done();
       }
+    });
+
+    this.use('receive', (context, done) => {
+      this.refuseCatchUpsTooOld(context).then(
+        error => done(error),
+        err => done(err)
+      );
+    });
+
+    this.use('reply', (context, next) => {
+      this.allowCatchUpForResentOp(context);
+      next();
     });
 
     this.use('query', (context, done) => {
@@ -945,6 +1047,210 @@ export class RealtimeServer extends ShareDB {
         version: version
       });
     }
+  }
+
+  /**
+   * Refuses to catch a client's doc up with ops from a version older than the catch-up limit of the doc's collection
+   * (DocService.catchUpMaxAgeDays). Loading many old ops can use up memory. The client gets the doc's current snapshot
+   * instead. A bulk request is refused only for its docs that are too old: they are answered with an error of their own
+   * and taken out of the request, and the request goes on for the rest. Returns the error to answer the whole request
+   * with, when the request is refused as a whole.
+   */
+  private async refuseCatchUpsTooOld(
+    context: ShareDB.middleware.ReceiveContext
+  ): Promise<string | { code: string; message: string } | undefined> {
+    const catchUpRequest: CatchUpRequest | undefined = parseCatchUpRequest(context.data);
+    if (catchUpRequest == null) {
+      return undefined;
+    }
+    const agent: ShareDB.Agent | undefined = context.agent;
+    if (agent?.connectSession == null) {
+      const reason = '403: Catch-up request arrived without a connection session.';
+      RealtimeServer.logRequestRefused(agent, catchUpRequest.collection, reason);
+      return reason;
+    }
+    if (agent.connectSession.isServer) {
+      return undefined;
+    }
+    const { action, collection, versions, bulkVersions } = catchUpRequest;
+    // A projection's ops are those of the collection behind it.
+    const opsCollection: string = this.projections[collection]?.target ?? collection;
+    const docService: DocService | undefined = this.docServices.get(opsCollection);
+    if (docService == null) {
+      // Not expected: an unknown collection is refused before this point, and each projection is added by the doc
+      // service of the collection behind it.
+      throw new Error(`No doc service for collection: ${opsCollection}`);
+    }
+    const maxAgeDays: number = docService.catchUpMaxAgeDays;
+    const versionsToCheck: Map<string, number> = this.withoutAllowedCatchUps(agent, collection, versions);
+    const tooOldVersions: Map<string, number> = await this.findDocsTooOldToCatchUp(
+      opsCollection,
+      versionsToCheck,
+      maxAgeDays
+    );
+    if (tooOldVersions.size === 0) {
+      return undefined;
+    }
+    const error: { code: string; message: string } = {
+      code: CATCH_UP_VERSION_TOO_OLD_ERROR_CODE,
+      message: `Cannot catch up from old version. Get the current snapshot instead.`
+    };
+    const tooOldDocs: string = Array.from(tooOldVersions, ([id, version]) => `${id} v${version}`).join(', ');
+    RealtimeServer.logRequestRefused(agent, collection, `${error.code}: ${tooOldDocs}`);
+    // A single-doc request, or a bulk request whose docs are all too old, is refused as a whole.
+    if (bulkVersions == null || tooOldVersions.size === versions.size) {
+      return error;
+    }
+    for (const id of tooOldVersions.keys()) {
+      // Remove document from bulk request
+      delete bulkVersions[id];
+    }
+    // Tell client that some docs won't be caught up this way, and allow processing the rest.
+    agent.send({ a: action, c: collection, b: Object.fromEntries(tooOldVersions), error: error });
+    return undefined;
+  }
+
+  /**
+   * Allows the connection to catch up a doc once from the version the client submitted an op at, when the server
+   * acknowledges the op at a later version.
+   *
+   * A client resends an op that it never received the acknowledgement for, as when the op was pending in its offline
+   * store. If the server had already committed the op, the server acknowledges the op at the version it was committed
+   * at, without first sending the client the ops committed before it. The client then asks for those ops, by catching
+   * the doc up from the version it submitted the op at. Until the client has those ops, the op stays unacknowledged and
+   * the client sends none of its later ops.
+   *
+   * After an op that the server commits normally, the server sends those ops itself, so the client does not ask.
+   *
+   * Without this exemption, a client gets stuck after this series of events:
+   * 1. Client1's edit is committed.
+   * 2. Client2 sends an edit to the same doc, from the version before Client1's edit. The server commits Client2's edit,
+   *    but Client2 loses their network connection or closes the page before receiving Client1's edit or the
+   *    acknowledgement of their own edit.
+   * 3. More than the catch-up limit after Client1's edit, Client2 next accesses the doc, and resends their edit from the
+   *    offline store.
+   * The result:
+   * Client2 can't send edits to the doc until they logout, clearing their offline store and discarding their stuck
+   * edits.
+   */
+  private allowCatchUpForResentOp(context: ShareDB.middleware.ReplyContext): void {
+    const { agent, request, reply } = context;
+    if (agent == null || request.a !== 'op' || typeof request.c !== 'string' || typeof request.d !== 'string') {
+      return;
+    }
+    if (typeof request.v !== 'number' || typeof reply.v !== 'number' || reply.v <= request.v) {
+      return;
+    }
+    let allowed: Map<string, number> | undefined = this.allowedCatchUpVersions.get(agent);
+    if (allowed == null) {
+      allowed = new Map<string, number>();
+      this.allowedCatchUpVersions.set(agent, allowed);
+    }
+    allowed.set(`${request.c}/${request.d}`, request.v);
+  }
+
+  /**
+   * Returns the versions of the docs to judge by age: those given, less any doc that the connection may catch up from
+   * the given version (see allowCatchUpForResentOp). Each such exemption from the age check is used up, and logged as
+   * resentOpCatchUpExempted (whether or not the version is too old), which counts how often clients resend ops that were
+   * already committed after ops they were missing.
+   */
+  private withoutAllowedCatchUps(
+    agent: ShareDB.Agent,
+    collection: string,
+    versions: Map<string, number>
+  ): Map<string, number> {
+    const allowed: Map<string, number> | undefined = this.allowedCatchUpVersions.get(agent);
+    if (allowed == null) {
+      return versions;
+    }
+    const versionsToCheck = new Map<string, number>();
+    for (const [id, version] of versions) {
+      const key: string = `${collection}/${id}`;
+      if (allowed.get(key) === version) {
+        allowed.delete(key);
+        ActivityLogger.instance.log('resentOpCatchUpExempted', {
+          clientId: agent.clientId,
+          userId: agent.connectSession?.userId,
+          collection: collection,
+          docId: id,
+          version: version
+        });
+      } else {
+        versionsToCheck.set(id, version);
+      }
+    }
+    return versionsToCheck;
+  }
+
+  /**
+   * Returns the docs that are too old to catch up with ops from the given versions, with the version of each, keyed by
+   * doc id: those whose first op the client is missing (the op at the version the client holds) was committed more
+   * than maxAgeDays ago.
+   */
+  private async findDocsTooOldToCatchUp(
+    opsCollection: string,
+    versions: Map<string, number>,
+    maxAgeDays: number
+  ): Promise<Map<string, number>> {
+    const opTimes: Map<string, number> = await this.getOpCommitTimes(opsCollection, versions);
+    const oldestAllowedTime: number = Date.now() - maxAgeDays * DAY_MS;
+    const tooOldVersions = new Map<string, number>();
+    for (const [id, version] of versions) {
+      const opTime: number | undefined = opTimes.get(id);
+      if (opTime != null && opTime < oldestAllowedTime) {
+        tooOldVersions.set(id, version);
+      }
+    }
+    return tooOldVersions;
+  }
+
+  /**
+   * Returns when each doc's op at the given version was committed, keyed by doc id. A doc with no op at that version is
+   * left out. An op with no commit time (m.ts) is given the time -Infinity, so that it is judged too old.
+   */
+  private async getOpCommitTimes(collection: string, versions: Map<string, number>): Promise<Map<string, number>> {
+    if (versions.size === 0) {
+      // MongoDB refuses a $or with no conditions.
+      return new Map<string, number>();
+    }
+    const db: unknown = this.db;
+    if (!isOpCollectionSource(db)) {
+      throw new Error('The database gives no access to op collections, as sharedb-mongo does.');
+    }
+    const opCollection: Collection = await RealtimeServer.getOpCollection(db, collection);
+    const conditions: { d: string; v: number }[] = Array.from(versions, ([id, version]) => ({ d: id, v: version }));
+    const ops: Document[] = await opCollection
+      .find({ $or: conditions })
+      .project({ _id: 0, d: 1, v: 1, 'm.ts': 1 })
+      .toArray();
+    const opTimes = new Map<string, number>();
+    for (const op of ops) {
+      if (typeof op.d !== 'string' || op.v !== versions.get(op.d)) {
+        continue;
+      }
+      const recordedTime: unknown = op.m?.ts;
+      const opTime: number = typeof recordedTime === 'number' ? recordedTime : -Infinity;
+      // Several ops can share a version, when a commit fails after its op was written, and which of them was committed
+      // is not known here. The latest is taken, so that a doc is refused only when every op at the version is too old.
+      opTimes.set(op.d, Math.max(opTime, opTimes.get(op.d) ?? opTime));
+    }
+    return opTimes;
+  }
+
+  /** Returns the MongoDB collection that holds a ShareDB collection's ops. */
+  private static getOpCollection(db: OpCollectionSource, collection: string): Promise<Collection> {
+    return new Promise<Collection>((resolve, reject) =>
+      db.getOpCollection(collection, (err, result) => {
+        if (err != null) {
+          reject(err);
+        } else if (result == null) {
+          reject(new Error(`The database gave no op collection for ${collection}.`));
+        } else {
+          resolve(result);
+        }
+      })
+    );
   }
 
   /**
