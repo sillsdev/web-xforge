@@ -1,15 +1,16 @@
 import { Injectable } from '@angular/core';
 import { cloneDeep } from 'lodash-es';
+import { CATCH_UP_VERSION_TOO_OLD_ERROR_CODE } from 'realtime-server/lib/esm/common/catch-up-errors';
 import ReconnectingWebSocket, { Message } from 'reconnecting-websocket';
 import Events from 'reconnecting-websocket/dist/events';
 import * as RichText from 'rich-text';
-import { fromEvent, Observable, Subject } from 'rxjs';
+import { firstValueFrom, fromEvent, merge, Observable, Subject } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
 import { Connection, Doc, OTType, Query, Snapshot, types } from 'sharedb/lib/client';
 import { Presence } from 'sharedb/lib/sharedb';
 import { Snapshot as DataSnapshot } from 'xforge-common/models/snapshot';
 import { environment } from '../environments/environment';
-import { hasPropWithValue, hasStringProp } from '../type-utils';
+import { hasNumberProp, hasObjectProp, hasProp, hasPropWithValue, hasStringProp } from '../type-utils';
 import { FeatureFlagService } from './feature-flags/feature-flag.service';
 import { LocationService } from './location.service';
 import { OnlineStatusService } from './online-status.service';
@@ -233,6 +234,22 @@ export class SharedbRealtimeRemoteStore extends RealtimeRemoteStore {
   }
 }
 
+/** The actions of the server's replies to a fetch or subscribe of a single doc. A reply's data is the doc's snapshot. */
+const SNAPSHOT_REPLY_ACTIONS: string[] = ['f', 's'];
+/** The actions of the server's replies to a bulk fetch or subscribe. A reply's data maps doc ids to snapshots. */
+const BULK_SNAPSHOT_REPLY_ACTIONS: string[] = ['bf', 'bs'];
+
+/**
+ * The fields of a ShareDB Doc that hold the doc's loaded state. The Doc typings declare them read-only. Assigning a Doc
+ * to this type makes them writable without a type assertion, because TypeScript does not check read-only fields when
+ * assigning.
+ */
+interface DocLoadedState {
+  type: OTType | null;
+  data: unknown;
+  version: number | null;
+}
+
 /**
  * This is a ShareDB implementation of the real-time document adapter interface.
  */
@@ -243,15 +260,27 @@ export class SharedbRealtimeDocAdapter implements RealtimeDocAdapter {
   readonly changes$: Observable<any>;
   readonly remoteChanges$: Observable<any>;
 
+  /** Emits when the doc's data has been replaced by the current snapshot from the server. */
+  private readonly reloaded$ = new Subject<void>();
+  private reloadPromise?: Promise<void>;
+
   constructor(private readonly doc: Doc) {
     this.idle$ = fromEvent(this.doc, 'no write pending').pipe(map(() => undefined));
-    this.create$ = fromEvent(this.doc, 'create').pipe(map(() => undefined));
+    this.create$ = merge(fromEvent(this.doc, 'create'), this.reloaded$).pipe(map(() => undefined));
     this.delete$ = fromEvent(this.doc, 'del').pipe(map(() => undefined));
     this.changes$ = fromEvent<[any, any]>(this.doc, 'op').pipe(map(([ops]) => ops));
     this.remoteChanges$ = fromEvent<[any, any]>(this.doc, 'op').pipe(
       filter(([, source]) => !source),
       map(([ops]) => ops)
     );
+    // ShareDB emits an error from the doc when no callback is waiting for the request that failed, as when it
+    // resubscribes the doc after reconnecting. Without a listener, ShareDB's emitter throws the error instead.
+    this.doc.on('error', (err: unknown) => {
+      if (!SharedbRealtimeDocAdapter.isCatchUpVersionTooOldError(err)) {
+        throw err;
+      }
+      void this.handleRefusedCatchUp();
+    });
   }
 
   get id(): string {
@@ -326,16 +355,15 @@ export class SharedbRealtimeDocAdapter implements RealtimeDocAdapter {
     });
   }
 
-  fetch(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.doc.fetch(err => {
-        if (err != null) {
-          reject(err);
-        } else {
-          resolve();
-        }
-      });
-    });
+  async fetch(): Promise<void> {
+    try {
+      await this.requestFetch();
+    } catch (err) {
+      if (!SharedbRealtimeDocAdapter.isCatchUpVersionTooOldError(err)) {
+        throw err;
+      }
+      await this.handleRefusedCatchUp();
+    }
   }
 
   ingestSnapshot(snapshot: Snapshot): Promise<void> {
@@ -350,16 +378,15 @@ export class SharedbRealtimeDocAdapter implements RealtimeDocAdapter {
     });
   }
 
-  subscribe(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.doc.subscribe(err => {
-        if (err != null) {
-          reject(err);
-        } else {
-          resolve();
-        }
-      });
-    });
+  async subscribe(): Promise<void> {
+    try {
+      await this.requestSubscribe();
+    } catch (err) {
+      if (!SharedbRealtimeDocAdapter.isCatchUpVersionTooOldError(err)) {
+        throw err;
+      }
+      await this.handleRefusedCatchUp();
+    }
   }
 
   submitOp(op: any, source?: any): Promise<void> {
@@ -448,6 +475,157 @@ export class SharedbRealtimeDocAdapter implements RealtimeDocAdapter {
   destroy(): Promise<void> {
     return new Promise((resolve, reject) => {
       this.doc.destroy(err => {
+        if (err != null) {
+          reject(err);
+        } else {
+          resolve();
+        }
+      });
+    });
+  }
+
+  private static isCatchUpVersionTooOldError(err: unknown): boolean {
+    return hasPropWithValue(err, 'code', CATCH_UP_VERSION_TOO_OLD_ERROR_CODE);
+  }
+
+  /**
+   * Brings the doc up to date after the server refused to catch it up with ops from the version the doc holds, because
+   * that version is too old.
+   */
+  private handleRefusedCatchUp(): Promise<void> {
+    this.reloadPromise ??= this.bringUpToDate().finally(() => (this.reloadPromise = undefined));
+    return this.reloadPromise;
+  }
+
+  /**
+   * Brings the doc up to date in one of two ways, and subscribes to or fetches the doc as the refused request did:
+   * - When the doc has no pending ops, gets the doc's current snapshot and replaces the doc's data with the snapshot.
+   *   The doc keeps its data until the snapshot arrives, so if getting the snapshot fails, the doc is left as it was.
+   * - When the doc has pending ops (such as offline edits), waits for the server to send catch-up ops and acknowledge
+   *   the pending ops.
+   */
+  private async bringUpToDate(): Promise<void> {
+    const wantSubscribe: boolean = this.doc.wantSubscribe;
+    while (!this.doc.hasWritePending()) {
+      try {
+        if (await this.requestCurrentSnapshot(wantSubscribe)) {
+          this.reloaded$.next();
+        }
+        return;
+      } catch (err) {
+        if (!SharedbRealtimeDocAdapter.isCatchUpVersionTooOldError(err)) {
+          throw err;
+        }
+        // The ShareDB server refused again, because ShareDB client sent a request naming the doc's version rather than
+        // naming no version. ShareDB client does that in three cases:
+        // - A subscribe or fetch of the doc was already in flight. (ShareDB does not send a second identical request,
+        //   and gives it the first request's answer.)
+        // - The connection dropped, and ShareDB client resent the request after reconnecting.
+        // - The user edited the doc while waiting for the snapshot, so ShareDB fetched the ops since the doc's version
+        //   rather than ingesting the snapshot.
+        // So ask again, unless the doc now has pending ops (then the loop ends, and the code below waits for them).
+      }
+    }
+
+    // Wait for the pending ops to be acknowledged by ShareDB server.
+    await firstValueFrom(this.idle$);
+    // ShareDB server sent catch-up ops and acknowledged the pending ops we sent, at which point the doc is caught up or
+    // recent enough to be caught up. A fetch here is retained for symmetry, but is likely not necessary at this point.
+    await (wantSubscribe ? this.requestSubscribe() : this.requestFetch());
+  }
+
+  /**
+   * Subscribes to or fetches the doc, asking the server for the doc's current snapshot (rather than for the ops since
+   * the version the doc holds). Returns whether the doc's data was replaced.
+   *
+   * The doc keeps its data until the snapshot arrives, so the data can still be read and edited meanwhile. The doc's
+   * data is not replaced if the user edited the doc while waiting for the snapshot.
+   */
+  private async requestCurrentSnapshot(wantSubscribe: boolean): Promise<boolean> {
+    // Whether the doc's data was replaced by the snapshot.
+    let replaced: boolean = false;
+
+    // Prepare to process responses from ShareDB server once we make our request.
+    const onReceive = (received: { data: unknown }): void => {
+      // ShareDB client is about to handle a message.
+
+      const snapshotVersion: number | undefined = this.snapshotVersionInReply(received.data);
+      if (snapshotVersion == null) {
+        // The message is not a snapshot of this doc.
+        return;
+      }
+      if (this.doc.hasWritePending()) {
+        // The user edited the doc while waiting. Rather than ingesting the snapshot, ShareDB client will
+        // ask the server for the ops since the doc's version.
+        return;
+      }
+      if (this.doc.version != null && snapshotVersion <= this.doc.version) {
+        // The doc is already at the snapshot's version or newer. ShareDB client will ignore the snapshot.
+        return;
+      }
+
+      // The received message contains a snapshot, and we have no writes pending. Make ShareDB client ingest the
+      // snapshot in the message it is about to handle, by clearing the doc's loaded state.
+      const loadedState: DocLoadedState = this.doc;
+      loadedState.type = null;
+      loadedState.data = undefined;
+      loadedState.version = null;
+      // The doc's data will be replaced by the snapshot data.
+      replaced = true;
+    };
+
+    const connection: Connection = this.doc.connection;
+    // The connection emits 'receive' with each message from ShareDB server, just before ShareDB client handles the
+    // message. Start listening.
+    connection.on('receive', onReceive);
+
+    try {
+      const loadedState: DocLoadedState = this.doc;
+      const docVersion: number | null = loadedState.version;
+      // Temporarily clear the doc version to cause ShareDB server to answer with a snapshot rather than catch-up ops.
+      loadedState.version = null;
+      // Request the snapshot.
+      // Note that if the frontend is not connected or there is another subscribe or fetch of the doc in flight, ShareDB
+      // client will send this request later. By then it will likely include the doc version, the server may refuse
+      // again if too old, and we will get back to this point.
+      const request: Promise<void> = wantSubscribe ? this.requestSubscribe() : this.requestFetch();
+      loadedState.version = docVersion;
+      await request;
+    } finally {
+      connection.off('receive', onReceive);
+    }
+    return replaced;
+  }
+
+  /** Returns the version of the snapshot of this doc in a message from the server, if the message has one. */
+  private snapshotVersionInReply(message: unknown): number | undefined {
+    if (!hasPropWithValue(message, 'c', this.collection) || !hasObjectProp(message, 'data')) {
+      return undefined;
+    }
+    let snapshot: unknown;
+    if (SNAPSHOT_REPLY_ACTIONS.some(action => hasPropWithValue(message, 'a', action))) {
+      snapshot = hasPropWithValue(message, 'd', this.id) ? message.data : undefined;
+    } else if (BULK_SNAPSHOT_REPLY_ACTIONS.some(action => hasPropWithValue(message, 'a', action))) {
+      snapshot = hasProp(message.data, this.id) ? message.data[this.id] : undefined;
+    }
+    return hasNumberProp(snapshot, 'v') ? snapshot.v : undefined;
+  }
+
+  private requestFetch(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      this.doc.fetch(err => {
+        if (err != null) {
+          reject(err);
+        } else {
+          resolve();
+        }
+      });
+    });
+  }
+
+  private requestSubscribe(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      this.doc.subscribe(err => {
         if (err != null) {
           reject(err);
         } else {

@@ -1,10 +1,35 @@
 import ShareDB from 'sharedb';
+import ShareDBMingo from 'sharedb-mingo-memory';
 import { Connection, Doc, OTType, Query } from 'sharedb/lib/client';
 import { Snapshot } from 'sharedb/lib/common';
+import { DBConstructor } from '../metadata-db';
 import { SystemRole } from '../models/system-role';
 import { RealtimeServer, XF_ROLE_CLAIM, XF_USER_ID_CLAIM } from '../realtime-server';
 import { Json0OpBuilder } from './json0-op-builder';
 import { createFetchQuery, docCreate, docDelete, docFetch, docSubmitJson0Op, docSubmitOp } from './sharedb-utils';
+
+/**
+ * Adds a getOpCollection method to a memory database class. sharedb-mongo has this method. Adding it to a memory database
+ * allows the realtime server to call the method in tests. Only a very narrow capability is added here, which is for
+ * looking up op timestamps by a specific filter.
+ */
+export function OpCollectionDB<T extends DBConstructor<ShareDBMingo>>(Base: T): T {
+  return class extends Base {
+    getOpCollection(collectionName: string, callback: (err: unknown, collection: unknown) => void): void {
+      const ops: ShareDBMingo['ops'] = this.ops;
+      const find = (filter: { $or: { d: string; v: number }[] }) => ({
+        project: () => ({
+          toArray: async () =>
+            filter.$or.flatMap(({ d, v }) => {
+              const op: any = ops[collectionName]?.[d]?.[v];
+              return op == null ? [] : [{ d: d, v: v, m: { ts: op.m?.ts } }];
+            })
+        })
+      });
+      callback(null, { find: find });
+    }
+  };
+}
 
 /** Runs a fetch query as the connection's user and resolves to the matching docs. */
 export async function fetchQuery(conn: Connection, collection: string, query: any): Promise<Doc[]> {

@@ -1,9 +1,10 @@
 import { Db } from 'mongodb';
 import ShareDB from 'sharedb';
 import ShareDBMingo from 'sharedb-mingo-memory';
-import { Doc, Op } from 'sharedb/lib/client';
+import { Connection, Doc, Op } from 'sharedb/lib/client';
 import { anything, instance, mock, verify, when } from 'ts-mockito';
 import { ActivityLogger } from './activity-logger';
+import { CATCH_UP_VERSION_TOO_OLD_ERROR_CODE } from './catch-up-errors';
 import { ConnectSession } from './connect-session';
 import { MetadataDB } from './metadata-db';
 import { DocMigration, Migration } from './migration';
@@ -27,6 +28,7 @@ import {
   fetchSnapshot,
   fetchSnapshotByTimestamp,
   flushPromises,
+  OpCollectionDB,
   submitJson0Op,
   submitOp
 } from './utils/test-utils';
@@ -34,6 +36,19 @@ import {
 const PROJECTS_COLLECTION = 'projects';
 /** A projection of the projects collection that leaves out the roles, registered by the test environment. */
 const PROJECT_PROFILES_COLLECTION = 'project_profiles';
+
+/** An arbitrary catch-up limit, in days, that the test environment's mocked project service gives the projects collection. */
+const ARBITRARY_PROJECTS_CATCH_UP_MAX_AGE_DAYS = 234;
+/** An arbitrary catch-up limit, in days, that the test environment's mocked user service gives the users collection. */
+const ARBITRARY_USERS_CATCH_UP_MAX_AGE_DAYS = 123;
+
+const DAY_MS: number = 24 * 60 * 60 * 1000;
+/** A time just past the catch-up limit of the projects collection. */
+const TOO_OLD_TIME: number = Date.now() - (ARBITRARY_PROJECTS_CATCH_UP_MAX_AGE_DAYS + 1) * DAY_MS;
+/** A time just inside the catch-up limit of the projects collection. */
+const RECENT_TIME: number = Date.now() - (ARBITRARY_PROJECTS_CATCH_UP_MAX_AGE_DAYS - 1) * DAY_MS;
+/** A time just past the catch-up limit of the users collection. */
+const TOO_OLD_FOR_USERS_TIME: number = Date.now() - (ARBITRARY_USERS_CATCH_UP_MAX_AGE_DAYS + 1) * DAY_MS;
 
 /** An ActivityLogger.log call captured by TestEnvironment.captureActivityLog. */
 interface LoggedActivity {
@@ -858,6 +873,472 @@ describe('RealtimeServer', () => {
     });
   });
 
+  describe('catching up from an old version', () => {
+    it('refuses a client a subscribe or fetch from a version whose next op is older than the catch-up limit', async () => {
+      const env = new TestEnvironment();
+      await env.atTime(TOO_OLD_TIME, () => env.createData());
+      await env.atTime(TOO_OLD_TIME, () => env.renameProject('project01', 'Old name'));
+      await env.renameProject('project01', 'New name');
+      const conn = clientConnect(env.server, 'user01');
+      const logged: LoggedActivity[] = env.captureActivityLog();
+
+      await expect(env.subscribeDoc(env.ingestDoc(conn, PROJECTS_COLLECTION, 'project01', 1))).rejects.toMatchObject({
+        code: CATCH_UP_VERSION_TOO_OLD_ERROR_CODE
+      });
+      await expect(
+        docFetch(env.ingestDoc(clientConnect(env.server, 'user01'), PROJECTS_COLLECTION, 'project01', 1))
+      ).rejects.toMatchObject({ code: CATCH_UP_VERSION_TOO_OLD_ERROR_CODE });
+      const refused: LoggedActivity[] = logged.filter(item => item.event === 'requestRefused');
+      expect(refused.length).toBe(2);
+      expect(refused[0].details['collection']).toBe(PROJECTS_COLLECTION);
+    });
+
+    it('catches a client up from a version whose next op is within the catch-up limit', async () => {
+      const env = new TestEnvironment();
+      await env.atTime(TOO_OLD_TIME, () => env.createData());
+      await env.atTime(RECENT_TIME, () => env.renameProject('project01', 'Renamed'));
+      const conn = clientConnect(env.server, 'user01');
+      const doc: Doc = env.ingestDoc(conn, PROJECTS_COLLECTION, 'project01', 1);
+
+      await env.subscribeDoc(doc);
+      expect(doc.version).toBe(2);
+      expect(doc.data.name).toBe('Renamed');
+    });
+
+    it('refuses to catch a client up from a version whose next op has no commit time', async () => {
+      const env = new TestEnvironment();
+      await env.createData();
+      await env.renameProject('project01', 'Renamed');
+      delete env.db.ops[PROJECTS_COLLECTION]['project01'][1].m.ts;
+      const conn = clientConnect(env.server, 'user01');
+
+      await expect(env.subscribeDoc(env.ingestDoc(conn, PROJECTS_COLLECTION, 'project01', 1))).rejects.toMatchObject({
+        code: CATCH_UP_VERSION_TOO_OLD_ERROR_CODE
+      });
+    });
+
+    it('catches a client up from the current version of a doc unchanged for longer than the catch-up limit', async () => {
+      const env = new TestEnvironment();
+      await env.atTime(TOO_OLD_TIME, () => env.createData());
+      const conn = clientConnect(env.server, 'user01');
+      const doc: Doc = env.ingestDoc(conn, PROJECTS_COLLECTION, 'project01', 1);
+
+      await env.subscribeDoc(doc);
+      expect(doc.version).toBe(1);
+      expect(doc.subscribed).toBe(true);
+    });
+
+    it('refuses only the docs of a bulk subscribe or fetch that are too old to catch up', async () => {
+      const env = new TestEnvironment();
+      await env.atTime(TOO_OLD_TIME, () => env.createData());
+      await env.atTime(TOO_OLD_TIME, () => env.createProject('project02'));
+      await env.renameProject('project01', 'Renamed 01');
+      await env.atTime(TOO_OLD_TIME, () => env.renameProject('project02', 'Old name 02'));
+      await env.atTime(TOO_OLD_TIME, () => env.createProject('project03'));
+      await env.renameProject('project03', 'Renamed 03');
+
+      for (const action of ['subscribe', 'fetch'] as const) {
+        const conn = clientConnect(env.server, 'user01');
+        const recentDoc: Doc = env.ingestDoc(conn, PROJECTS_COLLECTION, 'project01', 1);
+        const staleDoc: Doc = env.ingestDoc(conn, PROJECTS_COLLECTION, 'project02', 1);
+        const otherRecentDoc: Doc = env.ingestDoc(conn, PROJECTS_COLLECTION, 'project03', 1);
+        await env.whenConnected(conn);
+        const sent: any[] = env.watchSentMessages(conn);
+        conn.startBulk();
+        const recentDone: Promise<void> = env.catchUpDoc(recentDoc, action);
+        const staleDone: Promise<void> = env.catchUpDoc(staleDoc, action);
+        const otherRecentDone: Promise<void> = env.catchUpDoc(otherRecentDoc, action);
+        // SUT
+        conn.endBulk();
+
+        expect(sent.map(message => message.a)).toEqual([action === 'subscribe' ? 'bs' : 'bf']);
+        await expect(staleDone).rejects.toMatchObject({ code: CATCH_UP_VERSION_TOO_OLD_ERROR_CODE });
+        await recentDone;
+        await otherRecentDone;
+        expect(recentDoc.version).toBe(2);
+        expect(recentDoc.data.name).toBe('Renamed 01');
+        expect(otherRecentDoc.version).toBe(2);
+        expect(otherRecentDoc.data.name).toBe('Renamed 03');
+        // The stale doc keeps the version and the (empty) data that ingestDoc gave it.
+        expect(staleDoc.version).toBe(1);
+        expect(staleDoc.data.name).toBeUndefined();
+      }
+    });
+
+    it('catches up a bulk subscribe that includes a doc held at its current version, however long unchanged', async () => {
+      const env = new TestEnvironment();
+      await env.atTime(TOO_OLD_TIME, () => env.createData());
+      await env.atTime(TOO_OLD_TIME, () => env.createProject('project02'));
+      await env.renameProject('project02', 'Renamed 02');
+      const conn = clientConnect(env.server, 'user01');
+      const unchangedDoc: Doc = env.ingestDoc(conn, PROJECTS_COLLECTION, 'project01', 1);
+      const recentDoc: Doc = env.ingestDoc(conn, PROJECTS_COLLECTION, 'project02', 1);
+      await env.whenConnected(conn);
+      const sent: any[] = env.watchSentMessages(conn);
+
+      // SUT
+      conn.startBulk();
+      const unchangedSubscribed: Promise<void> = env.subscribeDoc(unchangedDoc);
+      const recentSubscribed: Promise<void> = env.subscribeDoc(recentDoc);
+      conn.endBulk();
+      await unchangedSubscribed;
+      await recentSubscribed;
+
+      expect(sent.map(message => message.a)).toEqual(['bs']);
+      expect(unchangedDoc.subscribed).toBe(true);
+      expect(recentDoc.subscribed).toBe(true);
+      expect(recentDoc.data.name).toBe('Renamed 02');
+    });
+
+    it('refuses a bulk subscribe whose docs are all too old to catch up', async () => {
+      const env = new TestEnvironment();
+      await env.atTime(TOO_OLD_TIME, () => env.createData());
+      await env.atTime(TOO_OLD_TIME, () => env.createProject('project02'));
+      await env.atTime(TOO_OLD_TIME, () => env.renameProject('project01', 'Old name 01'));
+      await env.atTime(TOO_OLD_TIME, () => env.renameProject('project02', 'Old name 02'));
+      const conn = clientConnect(env.server, 'user01');
+      const doc1: Doc = env.ingestDoc(conn, PROJECTS_COLLECTION, 'project01', 1);
+      const doc2: Doc = env.ingestDoc(conn, PROJECTS_COLLECTION, 'project02', 1);
+
+      conn.startBulk();
+      const doc1Subscribed: Promise<void> = env.subscribeDoc(doc1);
+      const doc2Subscribed: Promise<void> = env.subscribeDoc(doc2);
+      conn.endBulk();
+      await expect(doc1Subscribed).rejects.toMatchObject({ code: CATCH_UP_VERSION_TOO_OLD_ERROR_CODE });
+      await expect(doc2Subscribed).rejects.toMatchObject({ code: CATCH_UP_VERSION_TOO_OLD_ERROR_CODE });
+    });
+
+    for (const [tooOldCount, recentCount] of [
+      [1, 9],
+      [2, 8],
+      [8, 2],
+      [9, 1],
+      [10, 0]
+    ]) {
+      for (const action of ['subscribe', 'fetch'] as const) {
+        it(`refuses the ${tooOldCount} too-old docs of a bulk ${action} of ${tooOldCount + recentCount} and catches up the rest`, async () => {
+          const env = new TestEnvironment();
+          await env.atTime(TOO_OLD_TIME, () => env.createData());
+          const ids: string[] = await env.createBulkProjects(tooOldCount, recentCount);
+          const conn = clientConnect(env.server, 'user01');
+          const docs: Doc[] = ids.map(id => env.ingestDoc(conn, PROJECTS_COLLECTION, id, 1));
+
+          // SUT
+          const { sentActions, outcomes } = await env.catchUpInBulk(conn, docs, action);
+
+          expect(sentActions).toEqual([action === 'subscribe' ? 'bs' : 'bf']);
+          for (const [index, doc] of docs.entries()) {
+            if (index < tooOldCount) {
+              expect(outcomes[index]).toMatchObject({
+                status: 'rejected',
+                reason: { code: CATCH_UP_VERSION_TOO_OLD_ERROR_CODE }
+              });
+              expect(doc.version).toBe(1);
+            } else {
+              expect(outcomes[index].status).toBe('fulfilled');
+              expect(doc.version).toBe(2);
+              expect(doc.data.name).toBe(`Renamed ${doc.id}`);
+            }
+          }
+        });
+      }
+    }
+
+    it('serves a bulk subscribe or fetch of docs held at no version, however old their ops', async () => {
+      const env = new TestEnvironment();
+      await env.atTime(TOO_OLD_TIME, () => env.createData());
+      const ids: string[] = await env.createBulkProjects(3, 0);
+
+      for (const action of ['subscribe', 'fetch'] as const) {
+        const conn = clientConnect(env.server, 'user01');
+        const docs: Doc[] = ids.map(id => conn.get(PROJECTS_COLLECTION, id));
+        await env.whenConnected(conn);
+        const sent: any[] = env.watchSentMessages(conn);
+
+        // SUT
+        const { outcomes } = await env.catchUpInBulk(conn, docs, action);
+
+        // A bulk request for docs the client holds no version of names them in a list, which asks for snapshots.
+        expect(sent.map(message => Array.isArray(message.b))).toEqual([true]);
+        expect(outcomes.map(outcome => outcome.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
+        expect(docs.map(doc => doc.data.name)).toEqual(ids.map(id => `Old name ${id}`));
+      }
+    });
+
+    it('serves a bulk subscribe or fetch of docs held at no version and of docs held at a version', async () => {
+      const env = new TestEnvironment();
+      await env.atTime(TOO_OLD_TIME, () => env.createData());
+      // bulk01 to bulk03 were last changed too long ago to catch up, and bulk04 was renamed recently.
+      const ids: string[] = await env.createBulkProjects(3, 1);
+
+      for (const action of ['subscribe', 'fetch'] as const) {
+        const conn = clientConnect(env.server, 'user01');
+        // The client holds no copy of bulk01 or bulk02: conn.get gives an empty doc, with no version, so a subscribe or
+        // fetch asks for the doc's snapshot. The client holds bulk03 and bulk04 at version 1: ingestDoc loads a snapshot
+        // at that version, so a subscribe or fetch asks for the ops since.
+        const docs: Doc[] = [
+          conn.get(PROJECTS_COLLECTION, ids[0]),
+          conn.get(PROJECTS_COLLECTION, ids[1]),
+          env.ingestDoc(conn, PROJECTS_COLLECTION, ids[2], 1),
+          env.ingestDoc(conn, PROJECTS_COLLECTION, ids[3], 1)
+        ];
+        await env.whenConnected(conn);
+        const sent: any[] = env.watchSentMessages(conn);
+
+        // SUT
+        const { outcomes } = await env.catchUpInBulk(conn, docs, action);
+
+        // ShareDB client never mixes the two kinds of doc in one message. It names the docs held at no version in a
+        // message with a list (asking for snapshots), and the docs held at a version in a message with a map of id to
+        // version (asking for ops).
+        const bulkAction: string = action === 'subscribe' ? 'bs' : 'bf';
+        expect(sent).toEqual([
+          { a: bulkAction, c: PROJECTS_COLLECTION, b: [ids[0], ids[1]] },
+          { a: bulkAction, c: PROJECTS_COLLECTION, b: { [ids[2]]: 1, [ids[3]]: 1 } }
+        ]);
+        // The docs held at no version get their snapshots, however old their ops.
+        expect(outcomes[0].status).toBe('fulfilled');
+        expect(outcomes[1].status).toBe('fulfilled');
+        expect(docs[0].version).toBe(2);
+        expect(docs[0].data.name).toBe(`Old name ${ids[0]}`);
+        expect(docs[1].version).toBe(2);
+        expect(docs[1].data.name).toBe(`Old name ${ids[1]}`);
+        // Of the docs held at a version, the one too old to catch up is refused, and the other is caught up.
+        expect(outcomes[2]).toMatchObject({
+          status: 'rejected',
+          reason: { code: CATCH_UP_VERSION_TOO_OLD_ERROR_CODE }
+        });
+        expect(docs[2].version).toBe(1);
+        expect(outcomes[3].status).toBe('fulfilled');
+        expect(docs[3].version).toBe(2);
+        expect(docs[3].data.name).toBe(`Renamed ${ids[3]}`);
+      }
+    });
+
+    it('judges a doc that a bulk version map names with no version as caught up from version 0', async () => {
+      const env = new TestEnvironment();
+      await env.atTime(TOO_OLD_TIME, () => env.createData());
+      const ids: string[] = await env.createBulkProjects(1, 0);
+
+      const getOps = jest.spyOn(env.db, 'getOps');
+      const getOpsBulk = jest.spyOn(env.db, 'getOpsBulk');
+      const getOpsToSnapshot = jest.spyOn(env.db, 'getOpsToSnapshot');
+
+      for (const action of ['bs', 'bf']) {
+        const conn = clientConnect(env.server, 'user01');
+        await env.whenConnected(conn);
+        // The messages the server sends this connection.
+        const received: any[] = [];
+        // Keep a copy of each message, because ShareDB client removes the error from a message as it handles it.
+        conn.on('receive', (request: { data: any }) => received.push(structuredClone(request.data)));
+
+        // SUT
+        // ShareDB client never sends this, but a client could. ShareDB server reads a version of null in the map as
+        // version 0, which would mean it needs to send every op of the doc.
+        (conn as any).send({ a: action, c: PROJECTS_COLLECTION, b: { [ids[0]]: null } });
+        await new Promise<void>(resolve => setTimeout(resolve, 100));
+
+        // The server loaded no ops, sent none, and refused the request.
+        expect(getOps).not.toHaveBeenCalled();
+        expect(getOpsBulk).not.toHaveBeenCalled();
+        expect(getOpsToSnapshot).not.toHaveBeenCalled();
+        expect(received.filter(message => message.a === 'op')).toEqual([]);
+        expect(received).toContainEqual(
+          expect.objectContaining({
+            a: action,
+            error: expect.objectContaining({ code: CATCH_UP_VERSION_TOO_OLD_ERROR_CODE })
+          })
+        );
+      }
+    });
+
+    it('judges the docs of a bulk catch-up of a projection by the ops of the collection behind it', async () => {
+      const env = new TestEnvironment();
+      await env.atTime(TOO_OLD_TIME, () => env.createData());
+      const ids: string[] = await env.createBulkProjects(1, 1);
+
+      for (const action of ['subscribe', 'fetch'] as const) {
+        const conn = clientConnect(env.server, 'user01');
+        const docs: Doc[] = ids.map(id => env.ingestDoc(conn, PROJECT_PROFILES_COLLECTION, id, 1));
+
+        // SUT
+        const { sentActions, outcomes } = await env.catchUpInBulk(conn, docs, action);
+
+        expect(sentActions).toEqual([action === 'subscribe' ? 'bs' : 'bf']);
+        expect(outcomes[0]).toMatchObject({
+          status: 'rejected',
+          reason: { code: CATCH_UP_VERSION_TOO_OLD_ERROR_CODE }
+        });
+        expect(outcomes[1].status).toBe('fulfilled');
+        expect(docs[1].data).toEqual({ name: `Renamed ${ids[1]}` });
+      }
+    });
+
+    it('reads the times of the ops of every doc of a bulk catch-up in one query of the op collection', async () => {
+      const env = new TestEnvironment();
+      await env.createData();
+      const ids: string[] = await env.createBulkProjects(3, 7);
+      const queries: { collectionName: string; filter: unknown }[] = [];
+      (env.db as any).getOpCollection = (collectionName: string, callback: (err: any, collection: any) => void) => {
+        callback(null, {
+          find: (filter: unknown) => ({
+            project: () => {
+              queries.push({ collectionName: collectionName, filter: filter });
+              return {
+                toArray: async () =>
+                  ids.map((id, index) => ({ d: id, v: 1, m: { ts: index < 3 ? TOO_OLD_TIME : RECENT_TIME } }))
+              };
+            }
+          })
+        });
+      };
+      const conn = clientConnect(env.server, 'user01');
+      const docs: Doc[] = ids.map(id => env.ingestDoc(conn, PROJECTS_COLLECTION, id, 1));
+
+      // SUT
+      const { outcomes } = await env.catchUpInBulk(conn, docs, 'subscribe');
+
+      expect(queries).toEqual([
+        { collectionName: PROJECTS_COLLECTION, filter: { $or: ids.map(id => ({ d: id, v: 1 })) } }
+      ]);
+      expect(outcomes.map(outcome => outcome.status)).toEqual([
+        ...Array(3).fill('rejected'),
+        ...Array(7).fill('fulfilled')
+      ]);
+    });
+
+    it('judges a catch-up of a projection by the ops of the collection behind it', async () => {
+      const env = new TestEnvironment();
+      await env.atTime(TOO_OLD_TIME, () => env.createData());
+      await env.atTime(TOO_OLD_TIME, () => env.renameProject('project01', 'Old name'));
+      const conn = clientConnect(env.server, 'user01');
+
+      await expect(
+        env.subscribeDoc(env.ingestDoc(conn, PROJECT_PROFILES_COLLECTION, 'project01', 1))
+      ).rejects.toMatchObject({ code: CATCH_UP_VERSION_TOO_OLD_ERROR_CODE });
+    });
+
+    it('refuses a catch-up request that has no connection session', async () => {
+      const env = new TestEnvironment();
+      const request = { a: 's', c: PROJECTS_COLLECTION, d: 'project01', v: 1 };
+
+      // SUT
+      // An earlier middleware refuses a request without a session first, so the method is called directly.
+      await expect((env.server as any).refuseCatchUpsTooOld({ agent: undefined, data: request })).resolves.toBe(
+        '403: Catch-up request arrived without a connection session.'
+      );
+      await expect((env.server as any).refuseCatchUpsTooOld({ agent: {}, data: request })).resolves.toBe(
+        '403: Catch-up request arrived without a connection session.'
+      );
+    });
+
+    it('catches the server up from a version of any age', async () => {
+      const env = new TestEnvironment();
+      await env.atTime(TOO_OLD_TIME, () => env.createData());
+      await env.atTime(TOO_OLD_TIME, () => env.renameProject('project01', 'Renamed'));
+      const doc: Doc = env.ingestDoc(env.server.connect(), PROJECTS_COLLECTION, 'project01', 1);
+
+      await env.subscribeDoc(doc);
+      expect(doc.data.name).toBe('Renamed');
+    });
+
+    it('fails a catch-up when the database gives no op collection', async () => {
+      const env = new TestEnvironment();
+      await env.atTime(TOO_OLD_TIME, () => env.createData());
+      await env.atTime(TOO_OLD_TIME, () => env.renameProject('project01', 'Old name'));
+      (env.db as any).getOpCollection = (_collectionName: string, callback: (err: any, collection: any) => void) =>
+        callback(null, undefined);
+      const conn = clientConnect(env.server, 'user01');
+
+      // SUT
+      await expect(env.subscribeDoc(env.ingestDoc(conn, PROJECTS_COLLECTION, 'project01', 1))).rejects.toThrow(
+        'gave no op collection'
+      );
+    });
+
+    it('reads the time of an op from the op collection, rather than loading the ops since', async () => {
+      const env = new TestEnvironment();
+      await env.createData();
+      await env.renameProject('project01', 'Renamed');
+      const queries: { collectionName: string; filter: unknown; projection: unknown }[] = [];
+      (env.db as any).getOpCollection = (collectionName: string, callback: (err: any, collection: any) => void) => {
+        callback(null, {
+          find: (filter: unknown) => ({
+            project: (projection: unknown) => {
+              queries.push({ collectionName: collectionName, filter: filter, projection: projection });
+              return { toArray: async () => [{ d: 'project01', v: 1, m: { ts: TOO_OLD_TIME } }] };
+            }
+          })
+        });
+      };
+      const getOps = jest.spyOn(env.db, 'getOps');
+      const getOpsBulk = jest.spyOn(env.db, 'getOpsBulk');
+      const getOpsToSnapshot = jest.spyOn(env.db, 'getOpsToSnapshot');
+      const conn = clientConnect(env.server, 'user01');
+
+      // SUT
+      await expect(
+        env.subscribeDoc(env.ingestDoc(conn, PROJECT_PROFILES_COLLECTION, 'project01', 1))
+      ).rejects.toMatchObject({ code: CATCH_UP_VERSION_TOO_OLD_ERROR_CODE });
+      // No ops were loaded: the database's methods that load ops were not called.
+      expect(getOps).not.toHaveBeenCalled();
+      expect(getOpsBulk).not.toHaveBeenCalled();
+      expect(getOpsToSnapshot).not.toHaveBeenCalled();
+      // The one lookup was for the time of the op at the version held: only the fields d, v and m.ts of that one op.
+      expect(queries).toEqual([
+        {
+          collectionName: PROJECTS_COLLECTION,
+          filter: { $or: [{ d: 'project01', v: 1 }] },
+          projection: { _id: 0, d: 1, v: 1, 'm.ts': 1 }
+        }
+      ]);
+    });
+
+    it("applies each collection's own catch-up limit to the docs of that collection", async () => {
+      const env = new TestEnvironment();
+      await env.atTime(TOO_OLD_TIME, () => env.createData());
+      // These ops are older than the users collection limit, but within the projects collection limit.
+      await env.atTime(TOO_OLD_FOR_USERS_TIME, () => env.renameProject('project01', 'Renamed'));
+      // The user doc's op at version 1 is older than the users collection limit.
+      await env.atTime(TOO_OLD_FOR_USERS_TIME, () => env.renameUser('user01', 'Old name'));
+      await env.renameUser('user01', 'Renamed');
+      const projectDoc: Doc = env.ingestDoc(clientConnect(env.server, 'user01'), PROJECTS_COLLECTION, 'project01', 1);
+      // Two clients hold the same user doc at different versions. The first holds version 1, so the next op it is
+      // missing is the old op at version 1. The second holds version 2, so the next op it is missing is the recent op.
+      const userDocFromV1: Doc = env.ingestDoc(clientConnect(env.server, 'user01'), USERS_COLLECTION, 'user01', 1);
+      const userDocFromV2: Doc = env.ingestDoc(clientConnect(env.server, 'user01'), USERS_COLLECTION, 'user01', 2);
+
+      // SUT
+      await env.subscribeDoc(projectDoc);
+      // The server refuses the catch-up, so the subscribe fails. (These test clients are plain ShareDB clients, which
+      // only report the refusal. The frontend responds to the refusal by getting the doc's current snapshot.)
+      await expect(env.subscribeDoc(userDocFromV1)).rejects.toMatchObject({
+        code: CATCH_UP_VERSION_TOO_OLD_ERROR_CODE
+      });
+      await env.subscribeDoc(userDocFromV2);
+
+      expect(projectDoc.version).toBe(2);
+      expect(projectDoc.data.name).toBe('Renamed');
+      expect(userDocFromV1.subscribed).toBe(false);
+      // The refused client keeps the version and data it held. (ingestDoc gave it no data.)
+      expect(userDocFromV1.version).toBe(1);
+      expect(userDocFromV1.data.displayName).toBeUndefined();
+      expect(userDocFromV2.version).toBe(3);
+      expect(userDocFromV2.data.displayName).toBe('Renamed');
+    });
+
+    it('fails a catch-up of a projection whose collection has no doc service', async () => {
+      const env = new TestEnvironment();
+      env.server.addProjection('someother_profiles', 'someothers', { name: true });
+      const conn = clientConnect(env.server, 'user01');
+
+      // SUT
+      await expect(env.subscribeDoc(env.ingestDoc(conn, 'someother_profiles', 'someother01', 1))).rejects.toThrow(
+        'No doc service for collection: someothers'
+      );
+    });
+  });
+
   describe('activity logging', () => {
     it('reports the interop handle that a connection was made for', () => {
       const env = new TestEnvironment();
@@ -1310,7 +1791,7 @@ class TestEnvironment {
   readonly server: RealtimeServer;
 
   constructor(migrationsDisabled = false, dataValidationDisabled = false) {
-    const ShareDBMingoType = MetadataDB(ShareDBMingo.extendMemoryDB(ShareDB.MemoryDB));
+    const ShareDBMingoType = OpCollectionDB(MetadataDB(ShareDBMingo.extendMemoryDB(ShareDB.MemoryDB)));
     this.db = new ShareDBMingoType();
     when(this.mockedSchemaVersionRepository.getAll()).thenResolve([
       { _id: PROJECTS_COLLECTION, collection: PROJECTS_COLLECTION, version: 1 }
@@ -1318,6 +1799,8 @@ class TestEnvironment {
     when(this.mockedUserService.collection).thenReturn(USERS_COLLECTION);
     const userService = new UserService();
     when(this.mockedUserService.validationSchema).thenReturn(userService.validationSchema);
+    when(this.mockedUserService.catchUpMaxAgeDays).thenReturn(ARBITRARY_USERS_CATCH_UP_MAX_AGE_DAYS);
+    when(this.mockedProjectService.catchUpMaxAgeDays).thenReturn(ARBITRARY_PROJECTS_CATCH_UP_MAX_AGE_DAYS);
 
     // Add some extra values to the project schema for testing uncommon validation cases
     when(this.mockedProjectService.validationSchema).thenReturn({
@@ -1408,14 +1891,7 @@ class TestEnvironment {
       })
     );
 
-    await createDoc<Project>(conn, PROJECTS_COLLECTION, 'project01', {
-      name: 'Project 01',
-      userRoles: {
-        user01: 'admin'
-      },
-      rolePermissions: {},
-      userPermissions: {}
-    });
+    await this.createProject('project01', 'Project 01');
   }
 
   /** Collect what is passed to ActivityLogger, rather than writing it to a log file. */
@@ -1445,5 +1921,108 @@ class TestEnvironment {
   async submitJson0Op<T>(collection: string, id: string, build: (op: Json0OpBuilder<T>) => void): Promise<boolean> {
     const conn = this.server.connect();
     return submitJson0Op(conn, collection, id, build);
+  }
+
+  /** Runs an action with ShareDB stamping the ops it commits as made at a given time. */
+  async atTime(time: number, action: () => Promise<unknown>): Promise<void> {
+    const dateNowSpy = jest.spyOn(Date, 'now').mockReturnValue(time);
+    try {
+      await action();
+    } finally {
+      dateNowSpy.mockRestore();
+    }
+  }
+
+  createProject(id: string, name: string = id): Promise<void> {
+    return this.createDoc<Project>(PROJECTS_COLLECTION, id, {
+      name: name,
+      userRoles: { user01: 'admin' },
+      rolePermissions: {},
+      userPermissions: {}
+    });
+  }
+
+  async renameProject(id: string, name: string): Promise<void> {
+    await this.submitJson0Op<Project>(PROJECTS_COLLECTION, id, op => op.set<string>(p => p.name, name));
+  }
+
+  async renameUser(id: string, displayName: string): Promise<void> {
+    await this.submitJson0Op<User>(USERS_COLLECTION, id, op => op.set<string>(u => u.displayName, displayName));
+  }
+
+  /**
+   * Makes a connection's doc look as though the client last received the doc at `version`, as a client with the doc in
+   * its offline store would. A later subscribe or fetch of the doc then names that version, so the server is asked for
+   * the ops since that version, rather than for the doc's snapshot. (In contrast, a doc from conn.get alone holds no
+   * version, and a subscribe or fetch of that doc asks for the snapshot.)
+   *
+   * The doc is given that version by loading a snapshot at that version into the doc. The snapshot's data is empty; the
+   * tests usually only check the version and the data that the server's ops then set, such as a project's name.
+   */
+  ingestDoc(conn: Connection, collection: string, id: string, version: number): Doc {
+    const doc: Doc = conn.get(collection, id);
+    doc.ingestSnapshot({ v: version, type: 'json0', data: {} } as any, err => {
+      if (err != null) throw err;
+    });
+    return doc;
+  }
+
+  subscribeDoc(doc: Doc): Promise<void> {
+    return this.catchUpDoc(doc, 'subscribe');
+  }
+
+  catchUpDoc(doc: Doc, action: 'subscribe' | 'fetch'): Promise<void> {
+    return new Promise<void>((resolve, reject) => doc[action](err => (err == null ? resolve() : reject(err))));
+  }
+
+  /**
+   * Creates projects `bulk01`, `bulk02` and so on, all more than the catch-up limit old at version 1. The first
+   * `tooOldCount` of them are then renamed to "Old name <id>" too long ago to catch up, and the other `recentCount` are
+   * renamed to "Renamed <id>" now. Returns their ids, too-old ones first.
+   */
+  async createBulkProjects(tooOldCount: number, recentCount: number): Promise<string[]> {
+    const ids: string[] = Array.from(
+      { length: tooOldCount + recentCount },
+      (_, index) => `bulk${String(index + 1).padStart(2, '0')}`
+    );
+    for (const [index, id] of ids.entries()) {
+      await this.atTime(TOO_OLD_TIME, () => this.createProject(id));
+      if (index < tooOldCount) {
+        await this.atTime(TOO_OLD_TIME, () => this.renameProject(id, `Old name ${id}`));
+      } else {
+        await this.renameProject(id, `Renamed ${id}`);
+      }
+    }
+    return ids;
+  }
+
+  /**
+   * Subscribes to or fetches the docs in one bulk request, and returns the actions of the requests the connection sent
+   * along with how each doc's request ended.
+   */
+  async catchUpInBulk(
+    conn: Connection,
+    docs: Doc[],
+    action: 'subscribe' | 'fetch'
+  ): Promise<{ sentActions: string[]; outcomes: PromiseSettledResult<void>[] }> {
+    await this.whenConnected(conn);
+    const sent: any[] = this.watchSentMessages(conn);
+    conn.startBulk();
+    const requests: Promise<void>[] = docs.map(doc => this.catchUpDoc(doc, action));
+    conn.endBulk();
+    const outcomes: PromiseSettledResult<void>[] = await Promise.allSettled(requests);
+    return { sentActions: sent.map(message => message.a), outcomes: outcomes };
+  }
+
+  whenConnected(conn: Connection): Promise<void> {
+    if (conn.state === 'connected') return Promise.resolve();
+    return new Promise<void>(resolve => conn.once('connected', () => resolve()));
+  }
+
+  /** Collects the messages that a connection sends to the server from now on. */
+  watchSentMessages(conn: Connection): any[] {
+    const sent: any[] = [];
+    conn.on('send', (message: any) => sent.push(message));
+    return sent;
   }
 }

@@ -3,6 +3,10 @@ import { ANY_INDEX, ANY_KEY, ObjPathTemplate } from '../utils/obj-path';
 import { isComponentList, JsonDocService } from './json-doc-service';
 
 describe('JsonDocService', () => {
+  it('has a default catch-up limit of at least 1 day', () => {
+    expect(new TestService().catchUpMaxAgeDays).toBeGreaterThanOrEqual(1);
+  });
+
   it('allows ops on editable properties', () => {
     const service = new TestService();
     expect(service.changesOnlyEditable({ p: ['name'], od: 'Old', oi: 'New' })).toBe(true);

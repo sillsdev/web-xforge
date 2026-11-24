@@ -7,7 +7,15 @@ import { User, USERS_COLLECTION } from '../../common/models/user';
 import { createTestUser } from '../../common/models/user-test-data';
 import { RealtimeServer } from '../../common/realtime-server';
 import { SchemaVersionRepository } from '../../common/schema-version-repository';
-import { allowAll, clientConnect, createDoc, fetchDoc, fetchQuery, submitJson0Op } from '../../common/utils/test-utils';
+import {
+  allowAll,
+  clientConnect,
+  createDoc,
+  fetchDoc,
+  fetchQuery,
+  OpCollectionDB,
+  submitJson0Op
+} from '../../common/utils/test-utils';
 import { BIBLICAL_TERM_COLLECTION, BiblicalTerm, getBiblicalTermDocId } from '../models/biblical-term';
 import { SF_PROJECTS_COLLECTION, SFProjectProfile } from '../models/sf-project';
 import { SFProjectRole } from '../models/sf-project-role';
@@ -84,7 +92,7 @@ class TestEnvironment {
 
   constructor() {
     this.service = new BiblicalTermService();
-    const ShareDBMingoType = ShareDBMingo.extendMemoryDB(ShareDB.MemoryDB);
+    const ShareDBMingoType = OpCollectionDB(ShareDBMingo.extendMemoryDB(ShareDB.MemoryDB));
     this.db = new ShareDBMingoType();
     this.server = new RealtimeServer(
       'TEST',
