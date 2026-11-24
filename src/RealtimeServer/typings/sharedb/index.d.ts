@@ -190,6 +190,8 @@ declare namespace ShareDB {
     connectSession?: ConnectSession;
 
     close(err: any): void;
+    /** Sends a message to the agent's client. */
+    send(message: Record<string, unknown>): void;
     _open(): void;
     _handleMessage(request: any, callback: (...args: any[]) => any): void;
     _checkRequest(request: any): string | undefined;
