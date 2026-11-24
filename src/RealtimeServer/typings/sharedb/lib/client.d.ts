@@ -49,6 +49,12 @@ export class Connection extends EventEmitter {
     callback: (err: Error, snapshot: Snapshot) => void
   ): void;
 
+  /**
+   * Holds back the fetch, subscribe and unsubscribe requests of docs until endBulk, which sends each kind of request
+   * for a collection as one bulk request (or as a single request when only one doc is in it).
+   */
+  startBulk(): void;
+  endBulk(): void;
   sendOp(doc: Doc, op: RawOp): void;
   _addDoc(doc: Doc): void;
   send(message: ClientRequest): void;
@@ -71,6 +77,8 @@ export class Doc extends EventEmitter {
   version: number;
   collection: string;
   submitSource: boolean;
+  /** Whether the server has confirmed a subscription to the doc. Set false again on disconnection. */
+  subscribed: boolean;
   fetch: (callback: (err: Error) => void) => void;
   subscribe: (callback: (err: Error) => void) => void;
 
