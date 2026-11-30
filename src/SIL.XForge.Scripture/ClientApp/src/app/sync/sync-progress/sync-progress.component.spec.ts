@@ -14,11 +14,13 @@ import { TestRealtimeService } from 'xforge-common/test-realtime.service';
 import { configureTestingModule, getTestTranslocoModule } from 'xforge-common/test-utils';
 import { SFProjectDoc } from '../../core/models/sf-project-doc';
 import { SF_TYPE_REGISTRY } from '../../core/models/sf-type-registry';
+import { PermissionsService } from '../../core/permissions.service';
 import { ProjectNotificationService } from '../../core/project-notification.service';
 import { SFProjectService } from '../../core/sf-project.service';
 import { paratextUsersFromRoles } from '../../shared/test-utils';
 import { ProgressState, SyncProgressComponent } from './sync-progress.component';
 
+const mockedPermissionsService = mock(PermissionsService);
 const mockedProjectService = mock(SFProjectService);
 const mockedProjectNotificationService = mock(ProjectNotificationService);
 const mockedErrorReportingService = mock(ErrorReportingService);
@@ -29,6 +31,7 @@ describe('SyncProgressComponent', () => {
     providers: [
       provideTestOnlineStatus(),
       provideTestRealtime(SF_TYPE_REGISTRY),
+      { provide: PermissionsService, useMock: mockedPermissionsService },
       { provide: ProjectNotificationService, useMock: mockedProjectNotificationService },
       { provide: SFProjectService, useMock: mockedProjectService },
       { provide: ErrorReportingService, useMock: mockedErrorReportingService },

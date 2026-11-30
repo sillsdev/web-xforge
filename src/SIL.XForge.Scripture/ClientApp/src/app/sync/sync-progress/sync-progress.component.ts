@@ -10,6 +10,7 @@ import { FeatureFlagService } from 'xforge-common/feature-flags/feature-flag.ser
 import { OnlineStatusService } from 'xforge-common/online-status.service';
 import { quietTakeUntilDestroyed } from 'xforge-common/util/rxjs-util';
 import { SFProjectDoc } from '../../core/models/sf-project-doc';
+import { PermissionsService } from '../../core/permissions.service';
 import { ProjectNotificationService } from '../../core/project-notification.service';
 import { SFProjectService } from '../../core/sf-project.service';
 export class ProgressState {
@@ -69,6 +70,7 @@ export class SyncProgressComponent {
   private syncProgressSubscription?: Subscription;
 
   constructor(
+    private readonly permissionsService: PermissionsService,
     private readonly projectService: SFProjectService,
     private readonly projectNotificationService: ProjectNotificationService,
     private readonly featureFlags: FeatureFlagService,
@@ -128,7 +130,8 @@ export class SyncProgressComponent {
 
     // Show the sync progress of the target project, and of the source project if the user can sync it
     const projectIds: string[] = [this._projectDoc.id];
-    if (this.sourceProjectDoc != null) projectIds.push(this.sourceProjectDoc.id);
+    if (this.sourceProjectDoc != null && this.permissionsService.canSync(this.sourceProjectDoc))
+      projectIds.push(this.sourceProjectDoc.id);
     this.syncProgressSubscription?.unsubscribe();
     this.syncProgressSubscription = merge(
       ...projectIds.map(projectId =>
