@@ -45,6 +45,7 @@ const SF_PROJECT_PROFILE_FIELDS: ShareDB.ProjectionFields = {
  */
 export class SFProjectService extends ProjectService<SFProject> {
   readonly collection = SF_PROJECTS_COLLECTION;
+  override readonly catchUpMaxAgeDays = 128;
 
   protected readonly indexPaths = SF_PROJECT_INDEX_PATHS;
   protected readonly projectAdminRole = SFProjectRole.ParatextAdministrator;
