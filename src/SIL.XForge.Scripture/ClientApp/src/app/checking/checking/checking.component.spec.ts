@@ -53,6 +53,7 @@ import {
 import { AuthService } from 'xforge-common/auth.service';
 import { DialogService } from 'xforge-common/dialog.service';
 import { FileService } from 'xforge-common/file.service';
+import { MemoryRealtimeDocAdapter } from 'xforge-common/memory-realtime-remote-store';
 import { createStorageFileData, FileOfflineData, FileType } from 'xforge-common/models/file-offline-data';
 import { RealtimeQuery } from 'xforge-common/models/realtime-query';
 import { Snapshot } from 'xforge-common/models/snapshot';
@@ -2014,6 +2015,23 @@ describe('CheckingComponent', () => {
       flush();
     }));
 
+    it('absorbs a remote answer that arrives by the question data being recreated, if user has not yet answered', fakeAsync(() => {
+      const env = new TestEnvironment({ user: CHECKER_USER });
+      env.selectQuestion(7);
+      expect(env.component.answersPanel!.answers.length).withContext('setup').toEqual(1);
+
+      // SUT
+      env.simulateNewRemoteAnswerByRecreate();
+
+      expect(env.showUnreadAnswersButton).toBeNull();
+      // Incoming remote answer should have been absorbed into the set of answers pending to show, since user was looking
+      // at the Add Answer button
+      expect(env.component.answersPanel!.answers.length).toEqual(2);
+      env.answerQuestion('New answer from current user');
+      expect(env.answers.length).toEqual(3);
+      flush();
+    }));
+
     it('show-remote-answer banner disappears if user deletes their answer', fakeAsync(() => {
       const env = new TestEnvironment({ user: CHECKER_USER });
       env.selectQuestion(7);
@@ -3729,6 +3747,35 @@ class TestEnvironment {
       // Another user
       false
     );
+    tick(this.questionReadTimer);
+    this.fixture.detectChanges();
+    tick();
+  }
+
+  /**
+   * Simulates the active question doc's data being recreated (as reported by create$) with an answer that another user
+   * added: the data changes without a remote op.
+   */
+  simulateNewRemoteAnswerByRecreate(): void {
+    const date = new Date();
+    date.setDate(date.getDate() - 1);
+    const dateCreated = date.toJSON();
+    const adapter = this.component.answersPanel!.questionDoc!.adapter as MemoryRealtimeDocAdapter;
+    const data = cloneDeep(adapter.data);
+    data.answers.unshift({
+      dataId: 'newAnswer1',
+      ownerRef: CLEAN_CHECKER_USER.id,
+      text: 'new answer from another user',
+      verseRef: { chapterNum: 1, verseNum: 1, bookNum: 43 },
+      scriptureText: 'Quoted scripture',
+      likes: [],
+      dateCreated: dateCreated,
+      dateModified: dateCreated,
+      deleted: false,
+      audioUrl: '/audio.mp3',
+      comments: []
+    });
+    adapter.recreate(data);
     tick(this.questionReadTimer);
     this.fixture.detectChanges();
     tick();

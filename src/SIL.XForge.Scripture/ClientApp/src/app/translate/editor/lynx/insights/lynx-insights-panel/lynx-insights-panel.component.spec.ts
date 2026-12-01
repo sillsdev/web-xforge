@@ -19,7 +19,7 @@ import { Router } from '@angular/router';
 import { Range } from 'quill';
 import Delta from 'quill-delta';
 import { LynxInsightSortOrder, LynxInsightType } from 'realtime-server/lib/esm/scriptureforge/models/lynx-insight';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, Subject } from 'rxjs';
 import { anything, deepEqual, instance, mock, verify, when } from 'ts-mockito';
 import { ActivatedBookChapterService, RouteBookChapter } from 'xforge-common/activated-book-chapter.service';
 import { ActivatedProjectService } from 'xforge-common/activated-project.service';
@@ -544,6 +544,26 @@ describe('LynxInsightsPanelComponent', () => {
   });
 
   describe('Text processing and caching', () => {
+    it('should update the cached text doc data when the text doc data changes without an op', fakeAsync(() => {
+      const env = new TestEnvironment({ insights: [testInsight1] });
+      const textDocChanges$ = new Subject<void>();
+      // (A plain object rather than a ts-mockito instance, since a promise cannot resolve to a ts-mockito instance.)
+      const textDoc = { data: { ops: [{ insert: 'Original text content.\n' }] }, changes$: textDocChanges$ };
+      when(mockSFProjectService.getText(anything())).thenResolve(textDoc as unknown as TextDoc);
+      void env.component['loadTextDocLazily'](testInsight1);
+      flushMicrotasks();
+      const textDocKey: string = testInsight1.textDocId.toString();
+      expect(env.component['textDocDataCache'].get(textDocKey)).withContext('setup').toEqual(textDoc.data);
+      // The text doc's data is recreated, so the text doc reports a change, but no op.
+      const replacedData = { ops: [{ insert: 'Replaced text content.\n' }] };
+      textDoc.data = replacedData;
+
+      // SUT
+      textDocChanges$.next();
+
+      expect(env.component['textDocDataCache'].get(textDocKey)).toEqual(replacedData);
+    }));
+
     it('should cache text snippets after processing', fakeAsync(() => {
       const env = new TestEnvironment({ insights: [testInsight1, testInsight2] });
       flushMicrotasks(); // Wait for initial tree building

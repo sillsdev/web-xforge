@@ -19,7 +19,7 @@ import { ANY_INDEX, obj } from 'realtime-server/lib/esm/common/utils/obj-path';
 import { SFProject } from 'realtime-server/lib/esm/scriptureforge/models/sf-project';
 import { SF_PROJECT_RIGHTS, SFProjectDomain } from 'realtime-server/lib/esm/scriptureforge/models/sf-project-rights';
 import { isParatextRole } from 'realtime-server/lib/esm/scriptureforge/models/sf-project-role';
-import { asyncScheduler, Subscription } from 'rxjs';
+import { asyncScheduler, merge, Subscription } from 'rxjs';
 import { filter, map, throttleTime } from 'rxjs/operators';
 import { DataLoadingComponent } from 'xforge-common/data-loading-component';
 import { DonutChartComponent } from 'xforge-common/donut-chart/donut-chart.component';
@@ -124,9 +124,12 @@ export class TranslateOverviewComponent extends DataLoadingComponent implements 
         if (this.projectDataChangesSub != null) {
           this.projectDataChangesSub.unsubscribe();
         }
-        this.projectDataChangesSub = this.projectDoc.remoteChanges$
+        this.projectDataChangesSub = merge(
+          this.projectDoc.remoteOps$.pipe(filter(ops => ops.some(op => TEXT_PATH_TEMPLATE.matches(op.p)))),
+          // The project's data was recreated, so its texts may have changed.
+          this.projectDoc.create$
+        )
           .pipe(
-            filter(ops => ops.some(op => TEXT_PATH_TEMPLATE.matches(op.p))),
             // TODO Find a better solution than merely throttling remote changes
             throttleTime(1000, asyncScheduler, { leading: true, trailing: true })
           )

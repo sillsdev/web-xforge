@@ -1,13 +1,12 @@
 import { fakeAsync, flush, TestBed, tick } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, NavigationEnd, Params, Router } from '@angular/router';
-import { OtJson0Op } from 'ot-json0';
 import { Json0OpBuilder } from 'realtime-server/lib/esm/common/utils/json0-op-builder';
 import { Answer } from 'realtime-server/lib/esm/scriptureforge/models/answer';
 import { SFProjectProfile } from 'realtime-server/lib/esm/scriptureforge/models/sf-project';
 import { SFProjectRole } from 'realtime-server/lib/esm/scriptureforge/models/sf-project-role';
 import { SFProjectUserConfig } from 'realtime-server/lib/esm/scriptureforge/models/sf-project-user-config';
 import { Chapter, TextInfo } from 'realtime-server/lib/esm/scriptureforge/models/text-info';
-import { BehaviorSubject, Observable, of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { anything, instance, mock, resetCalls, verify, when } from 'ts-mockito';
 import { ActivatedProjectService } from 'xforge-common/activated-project.service';
 import { RealtimeQuery } from 'xforge-common/models/realtime-query';
@@ -74,7 +73,7 @@ describe('ResumeCheckingService', () => {
 
     when(mockUserService.currentUserId).thenReturn('user01');
     when(mockProjectService.getUserConfig(anything(), anything())).thenResolve({
-      changes$: of([]) as Observable<OtJson0Op[]>,
+      changes$: of(undefined),
       data: {} as SFProjectUserConfig
     } as SFProjectUserConfigDoc);
 
@@ -95,7 +94,7 @@ describe('ResumeCheckingService', () => {
 
   it('should create link using last location if it is present', fakeAsync(async () => {
     when(mockProjectService.getUserConfig(anything(), anything())).thenResolve({
-      changes$: of([]) as Observable<OtJson0Op[]>,
+      changes$: of(undefined),
       data: { selectedBookNum: 40, selectedChapterNum: 2 } as SFProjectUserConfig
     } as SFProjectUserConfigDoc);
 
@@ -114,7 +113,7 @@ describe('ResumeCheckingService', () => {
 
   it('should create link using first unanswered question if last location is invalid', fakeAsync(async () => {
     when(mockProjectService.getUserConfig(anything(), anything())).thenResolve({
-      changes$: of([]) as Observable<OtJson0Op[]>,
+      changes$: of(undefined),
       data: { selectedBookNum: 5, selectedChapterNum: 2 } as SFProjectUserConfig
     } as SFProjectUserConfigDoc);
 

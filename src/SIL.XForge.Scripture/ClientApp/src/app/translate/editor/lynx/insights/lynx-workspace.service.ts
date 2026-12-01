@@ -3,6 +3,7 @@ import {
   Diagnostic,
   DiagnosticsChanged,
   DiagnosticSeverity,
+  DocumentChanges,
   DocumentData,
   DocumentManager,
   DocumentReader,
@@ -13,16 +14,17 @@ import { ScriptureDeltaDocument } from '@sillsdev/lynx-delta';
 import { Canon } from '@sillsdev/scripture';
 import { groupBy } from 'lodash-es';
 import Delta, { Op } from 'quill-delta';
-import { obj } from 'realtime-server/lib/esm/common/utils/obj-path';
 import { LynxConfig } from 'realtime-server/lib/esm/scriptureforge/models/lynx-config';
 import { LynxInsightType } from 'realtime-server/lib/esm/scriptureforge/models/lynx-insight';
-import { SFProjectProfile } from 'realtime-server/lib/esm/scriptureforge/models/sf-project';
-import { getTextDocId } from 'realtime-server/lib/esm/scriptureforge/models/text-data';
+import { getTextDocId, TextData } from 'realtime-server/lib/esm/scriptureforge/models/text-data';
 import {
   BehaviorSubject,
+  concatMap,
   debounceTime,
   distinctUntilChanged,
+  filter,
   map,
+  merge,
   mergeMap,
   Observable,
   of,
@@ -41,11 +43,10 @@ import { quietTakeUntilDestroyed } from 'xforge-common/util/rxjs-util';
 import { SFProjectProfileDoc } from '../../../../core/models/sf-project-profile-doc';
 import { TextDocId } from '../../../../core/models/text-doc';
 import { SFProjectService } from '../../../../core/sf-project.service';
+import { notNull } from '../../../../../type-utils';
 import { LynxCountToOffsetFunc } from './lynx-editor';
 import { LynxInsight, LynxInsightAction } from './lynx-insight';
 import { LynxWorkspaceFactory } from './lynx-workspace-factory.service';
-
-const TEXTS_PATH_TEMPLATE = obj<SFProjectProfile>().pathTemplate(p => p.texts);
 
 /**
  * Time (ms) to wait for a doc's burst of diagnostics events to settle before processing the last one.
@@ -56,6 +57,9 @@ const TEXTS_PATH_TEMPLATE = obj<SFProjectProfile>().pathTemplate(p => p.texts);
  * validate synchronously, so the whole burst arrives within one task and any non-negative delay lets it settle.
  */
 const DIAGNOSTICS_SETTLE_TIME = 10;
+
+/** A change to an open text doc, as handed to Lynx's document manager. */
+type TextDocChange = { kind: 'ops'; changes: DocumentChanges<Op> } | { kind: 'recreated'; data: DocumentData<Delta> };
 
 @Injectable({
   providedIn: 'root'
@@ -411,18 +415,18 @@ export class LynxWorkspaceService {
 
       this.projectDocChangeSubscription = projectDoc.changes$
         .pipe(quietTakeUntilDestroyed(this.destroyRef))
-        .subscribe(async ops => {
-          if (ops.some(op => TEXTS_PATH_TEMPLATE.matches(op.p))) {
-            const oldTextDocIds: Set<string> = this.documentReader.textDocIds;
-            this.documentReader.textDocIds = getTextDocIds(projectDoc);
-            // created texts
-            for (const textDocId of setDifference(this.documentReader.textDocIds, oldTextDocIds)) {
-              await this.documentManager.fireCreated(textDocId);
-            }
-            // deleted texts
-            for (const textDocId of setDifference(oldTextDocIds, this.documentReader.textDocIds)) {
-              await this.documentManager.fireDeleted(textDocId);
-            }
+        .subscribe(async () => {
+          // The project's texts are compared rather than the ops examined, because the project's data can also change
+          // without ops, by being recreated.
+          const oldTextDocIds: Set<string> = this.documentReader.textDocIds;
+          this.documentReader.textDocIds = getTextDocIds(projectDoc);
+          // created texts
+          for (const textDocId of setDifference(this.documentReader.textDocIds, oldTextDocIds)) {
+            await this.documentManager.fireCreated(textDocId);
+          }
+          // deleted texts
+          for (const textDocId of setDifference(oldTextDocIds, this.documentReader.textDocIds)) {
+            await this.documentManager.fireDeleted(textDocId);
           }
 
           // Handle Lynx settings changes
@@ -508,14 +512,38 @@ export class LynxWorkspaceService {
         content: textDoc.data as Delta
       });
 
-      this.textDocChangeSubscription = textDoc.changes$
-        .pipe(quietTakeUntilDestroyed(this.destroyRef))
-        .subscribe(async changes => {
-          await this.documentManager.fireChanged(uri, {
-            contentChanges: changes.ops ?? [],
-            version: textDoc.adapter.version
-          });
-        });
+      this.textDocChangeSubscription = merge(
+        textDoc.ops$.pipe(
+          map((changes: TextData): TextDocChange => ({
+            kind: 'ops',
+            changes: { contentChanges: changes.ops ?? [], version: textDoc.adapter.version }
+          }))
+        ),
+        // The text doc data was recreated rather than changed by ops. The document manager is given the data as it is
+        // now, rather than told to reload the data through the text doc reader. The reader would read the data later,
+        // after awaiting the text doc, and by then the data could already hold ops applied after the recreation. Those
+        // ops also come through ops$, so the document manager would apply them a second time.
+        textDoc.create$.pipe(
+          map((): TextData | undefined => textDoc.data),
+          filter(notNull),
+          map((data: TextData): TextDocChange => ({
+            kind: 'recreated',
+            data: { format: 'scripture-delta', version: textDoc.adapter.version, content: new Delta(data.ops) }
+          }))
+        )
+      )
+        .pipe(
+          // The document manager gets one change at a time, in order, so that ops after a recreation apply to the
+          // recreated data.
+          concatMap((change: TextDocChange) =>
+            change.kind === 'ops'
+              ? this.documentManager.fireChanged(uri, change.changes)
+              : // A document that is open already, given data again, takes the data as its content.
+                this.documentManager.fireOpened(uri, change.data)
+          ),
+          quietTakeUntilDestroyed(this.destroyRef)
+        )
+        .subscribe();
     }
   }
 

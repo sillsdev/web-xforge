@@ -34,12 +34,15 @@ export interface RealtimeDocAdapter {
   submitSource: boolean;
 
   readonly idle$: Observable<void>;
-  /** Fires when underlying data is recreated. */
+  /** Fires when underlying data is created or recreated, which happens without an op. */
   readonly create$: Observable<void>;
   readonly delete$: Observable<void>;
-  /** Fires when there are changes to underlying data. */
+  /** Emits each op applied to underlying data. Does not emit when the data is created or recreated. */
   readonly changes$: Observable<any>;
-  /** Fires when there are changes to underlying data that came from a different client. */
+  /**
+   * Emits each op applied to underlying data that came from a different client. Does not emit when the data is created
+   * or recreated.
+   */
   readonly remoteChanges$: Observable<any>;
 
   create(data: any, type?: string): Promise<void>;
