@@ -10,6 +10,7 @@ allowBuilds:
 minimumReleaseAge: 10080 # 7 days
 minimumReleaseAgeExclude:
   - joi@17.13.9
+  - cross-spawn@7.1.0
 minimumReleaseAgeExcludePrune: true
 overrides:
   "@babel/core@<=7.29.0": ^7.29.6
