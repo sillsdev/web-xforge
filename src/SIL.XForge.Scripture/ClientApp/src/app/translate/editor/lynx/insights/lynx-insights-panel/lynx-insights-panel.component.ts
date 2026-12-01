@@ -19,7 +19,6 @@ import {
   LynxInsightTypes
 } from 'realtime-server/lib/esm/scriptureforge/models/lynx-insight';
 import { TextData } from 'realtime-server/lib/esm/scriptureforge/models/text-data';
-import { DeltaOperation } from 'rich-text';
 import { asapScheduler, combineLatest, debounceTime, map, tap } from 'rxjs';
 import { ActivatedBookChapterService, RouteBookChapter } from 'xforge-common/activated-book-chapter.service';
 import { ActivatedProjectService } from 'xforge-common/activated-project.service';
@@ -858,11 +857,10 @@ export class LynxInsightsPanelComponent implements AfterViewInit {
         }
       }
 
-      // On text edits, update cached text doc data and segment map for text doc
-      textDoc.changes$.pipe(quietTakeUntilDestroyed(this.destroyRef)).subscribe((changes: TextData) => {
-        if (changes?.ops != null) {
-          const prevDocOps: DeltaOperation[] | undefined = this.textDocDataCache.get(textDocIdStr)?.ops;
-          const newTextDocData: TextData = new Delta(prevDocOps).compose(new Delta(changes.ops));
+      // On text edits (or the text doc data being recreated), update cached text doc data and segment map for text doc
+      textDoc.changes$.pipe(quietTakeUntilDestroyed(this.destroyRef)).subscribe(() => {
+        const newTextDocData: TextData | undefined = textDoc.data;
+        if (newTextDocData != null) {
           this.textDocDataCache.set(textDocIdStr, newTextDocData);
           this.textDocSegments.set(textDocIdStr, this.editorSegmentService.parseSegments(newTextDocData.ops ?? []));
         }
