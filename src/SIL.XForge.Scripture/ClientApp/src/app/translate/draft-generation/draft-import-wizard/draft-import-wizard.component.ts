@@ -1,7 +1,7 @@
 import { StepperSelectionEvent } from '@angular/cdk/stepper';
 import { AsyncPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, Inject, OnInit, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, Inject, OnInit, ViewChild } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
@@ -222,7 +222,7 @@ export class DraftImportWizardComponent implements OnInit {
         await this.loadTargetProjectAndValidate(projectDoc);
 
         this.isConnecting = false;
-        this.stepper?.next();
+        this.advanceFromConnection();
       } else {
         await this.connectToNewProject(paratextId);
       }
@@ -243,11 +243,26 @@ export class DraftImportWizardComponent implements OnInit {
       checkingEnabled: false
     });
 
-    // updateConnectStatus() will handle the sync finishing and move to the next step after "connecting"
-    this.stepper?.next();
-
+    // The stepper is already on the "connecting" step. updateConnectStatus() will handle the sync finishing.
     const projectDoc = await this.projectService.get(this.targetProjectId);
     this.targetProjectDoc$.next(projectDoc);
+  }
+
+  // Leaves the "Connected" step. The project is now connected, so the connect and connecting steps are removed and
+  // "back" from later steps returns to project selection instead of the connect step.
+  advanceFromConnection(): void {
+    if (this.stepper == null) return;
+    this.needsConnection = false;
+    // Render the removal of the two connection steps, then select the step that now follows project selection.
+    this.changeDetectorRef.detectChanges();
+    this.stepper.selectedIndex = 1;
+  }
+
+  // Goes back from the "Connected" step to the project select step without re-introducing the "Needs Connection" step
+  backFromConnected(): void {
+    if (this.stepper == null) return;
+    this.stepper.selectedIndex = 0;
+    this.needsConnection = false;
   }
 
   retryProjectConnection(): void {
@@ -327,7 +342,8 @@ export class DraftImportWizardComponent implements OnInit {
     private readonly onlineStatusService: OnlineStatusService,
     private readonly activatedProjectService: ActivatedProjectService,
     private readonly authService: AuthService,
-    private readonly userService: UserService
+    private readonly userService: UserService,
+    private readonly changeDetectorRef: ChangeDetectorRef
   ) {
     this.draftedScriptureRange = VerboseScriptureRange.fromCombinedRanges(
       (this.data.additionalInfo?.translationScriptureRanges ?? []).map(range => range.scriptureRange)
