@@ -1647,7 +1647,7 @@ export class TextComponent implements AfterViewInit, OnDestroy {
         this.segment != null &&
         this.segment.text === '' &&
         delta?.ops != null &&
-        delta.ops.length > 2 &&
+        delta.ops.length >= 2 &&
         delta.ops[0].retain != null &&
         delta.ops[1].insert != null &&
         delta.ops[1].insert['note-thread-embed'] != null
