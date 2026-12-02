@@ -23,8 +23,8 @@ export class BookChapterChooserComponent {
   @Input() chapters: number[] = [];
   @Input() chapter?: number;
   @Input() prevNextHidden?: boolean = false;
-  @Input() bookSelectDisabled?: boolean = false;
-  @Input() chapterSelectDisabled?: boolean = false;
+  @Input() bookSelectDisabled: boolean = false;
+  @Input() chapterSelectDisabled: boolean = false;
 
   @Output() chapterChange = new EventEmitter<number>();
   @Output() bookChange = new EventEmitter<number>();
@@ -63,7 +63,7 @@ export class BookChapterChooserComponent {
 
   isPrevChapterDisabled(): boolean {
     const index = this.chapters.findIndex(c => c === this.chapter);
-    return index <= 0;
+    return this.chapterSelectDisabled || index <= 0;
   }
 
   nextChapter(): void {
@@ -74,6 +74,6 @@ export class BookChapterChooserComponent {
 
   isNextChapterDisabled(): boolean {
     const index = this.chapters.findIndex(c => c === this.chapter);
-    return index === this.chapters.length - 1;
+    return this.chapterSelectDisabled || index === this.chapters.length - 1;
   }
 }

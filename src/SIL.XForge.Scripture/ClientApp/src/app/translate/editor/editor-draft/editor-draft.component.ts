@@ -1,5 +1,5 @@
 import { AsyncPipe, NgClass } from '@angular/common';
-import { AfterViewInit, Component, DestroyRef, Input, OnChanges, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, EventEmitter, Input, OnChanges, Output, ViewChild } from '@angular/core';
 import { MatOption } from '@angular/material/autocomplete';
 import { MatButton } from '@angular/material/button';
 import { MatFormField } from '@angular/material/form-field';
@@ -66,6 +66,8 @@ import { DraftPreviewBooksComponent } from '../../draft-generation/draft-preview
 import { hasLowConfidence } from '../../draft-generation/draft-utils';
 import { HistoryRevisionFormatPipe } from '../editor-history/history-chooser/history-revision-format.pipe';
 
+type DraftCheckState = 'draft-unknown' | 'draft-present' | 'draft-empty' | 'draft-applying';
+
 @Component({
   selector: 'app-editor-draft',
   templateUrl: './editor-draft.component.html',
@@ -98,10 +100,11 @@ export class EditorDraftComponent implements AfterViewInit, OnChanges {
   @Input() fontSize?: string;
   @Input() timestamp?: Date;
 
+  @Output() applyInProgress: EventEmitter<boolean> = new EventEmitter();
+
   @ViewChild(TextComponent) draftText!: TextComponent;
 
   inputChanged$ = new BehaviorSubject<TextDocId | undefined>(this.textDocId);
-  draftCheckState: 'draft-unknown' | 'draft-present' | 'draft-empty' | 'draft-applying' = 'draft-unknown';
   selectedRevision: Revision | undefined;
   generateDraftUrl?: string;
   targetProject?: SFProjectProfile;
@@ -110,6 +113,7 @@ export class EditorDraftComponent implements AfterViewInit, OnChanges {
   isDraftApplied = false;
   userAppliedDraft = false;
 
+  private _draftCheckState: DraftCheckState = 'draft-unknown';
   private selectedRevisionSubject = new BehaviorSubject<Revision | undefined>(undefined);
   private selectedRevision$ = this.selectedRevisionSubject.asObservable();
 
@@ -162,6 +166,15 @@ export class EditorDraftComponent implements AfterViewInit, OnChanges {
         quietTakeUntilDestroyed(this.destroyRef)
       )
       .subscribe(projectId => this.refreshBuildHistory(projectId));
+  }
+
+  get draftCheckState(): DraftCheckState {
+    return this._draftCheckState;
+  }
+
+  set draftCheckState(value: DraftCheckState) {
+    this.applyInProgress.emit(value === 'draft-applying');
+    this._draftCheckState = value;
   }
 
   get bookId(): string {
@@ -392,16 +405,18 @@ export class EditorDraftComponent implements AfterViewInit, OnChanges {
 
     // Listen for progress until the draft has been applied
     const projectId: string = this.textDocId.projectId;
+    const scriptureRange: string = Canon.bookNumberToId(this.textDocId.bookNum) + ' ' + this.textDocId.chapterNum;
     const draftApplyProgress: Subscription = this.draftNotificationService
       .draftApplyProgress$(projectId)
       .pipe(quietTakeUntilDestroyed(this.destroyRef))
       .subscribe(draftApplyState => this.updateDraftApplyState(projectId, draftApplyState));
+
     await this.draftNotificationService.whenListening(projectId);
 
     try {
       await this.projectService.onlineApplyPreTranslationToProject(
         this.textDocId.projectId,
-        Canon.bookNumberToId(this.textDocId.bookNum) + ' ' + this.textDocId.chapterNum,
+        scriptureRange,
         this.textDocId.projectId,
         new Date(this.selectedRevision.timestamp)
       );
