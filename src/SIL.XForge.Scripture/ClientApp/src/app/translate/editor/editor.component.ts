@@ -257,6 +257,7 @@ export class EditorComponent extends DataLoadingComponent implements OnDestroy, 
   multiCursorViewers: MultiCursorViewer[] = [];
   target: TextComponent | undefined;
   draftTimestamp?: Date;
+  isApplyDraftInProgress: boolean = false;
   lynxInsightsEnabled = false;
   lynxAutoCorrectionsEnabled = false;
   readonly issueEmail = environment.issueEmail;
