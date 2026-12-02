@@ -2057,32 +2057,6 @@ public class ParatextSyncRunner : IParatextSyncRunner
             _conn.RollbackTransaction();
         }
 
-        // NOTE: This is executed outside the transaction because QueuedCount updates the frontend,
-        // and dataInSync must record the real value if a transaction fails.
-        LogMetric("CompleteSync: Finalizing sync status.");
-        await _projectDoc.SubmitJson0OpAsync(op =>
-        {
-            op.Set(pd => pd.Sync.DataInSync, dataInSync);
-            op.Set(pd => pd.Sync.LastSyncSuccessful, successful);
-
-            // The frontend checks the queued count to determine if the sync is complete. The ShareDB client emits
-            // an event for each individual op even if they are applied as a batch, so this needs to be set last,
-            // otherwise the info about the sync won't be set yet when the frontend determines that the sync is
-            // complete.
-            if (_projectDoc.Data.Sync.QueuedCount > 0)
-            {
-                op.Inc(pd => pd.Sync.QueuedCount, -1);
-            }
-            else
-            {
-                Log(
-                    $"CompleteSync: Warning: SF project id {_projectDoc.Id.Sanitize()} QueuedCount is unexpectedly "
-                        + $"{_projectDoc.Data.Sync.QueuedCount}. Setting to 0 instead of decrementing."
-                );
-                op.Set(pd => pd.Sync.QueuedCount, 0);
-            }
-        });
-
         ReportRepoRevs("CompleteSync: ");
 
         if (_syncMetrics == null)
@@ -2111,6 +2085,31 @@ public class ParatextSyncRunner : IParatextSyncRunner
                 Log("The sync metrics could not be updated in MongoDB");
             }
         }
+
+        // NOTE: This is executed outside the transaction because QueuedCount updates the frontend,
+        // and dataInSync must record the real value if a transaction fails.
+        LogMetric("CompleteSync: Finalizing sync status.");
+        await _projectDoc.SubmitJson0OpAsync(op =>
+        {
+            op.Set(pd => pd.Sync.DataInSync, dataInSync);
+            op.Set(pd => pd.Sync.LastSyncSuccessful, successful);
+
+            // The frontend checks the queued count to determine if the sync is complete. The ShareDB client emits
+            // an event for each individual op even if they are applied as a batch, so this needs to be set last,
+            // so the frontend can access the most current details of the sync event
+            if (_projectDoc.Data.Sync.QueuedCount > 0)
+            {
+                op.Inc(pd => pd.Sync.QueuedCount, -1);
+            }
+            else
+            {
+                Log(
+                    $"CompleteSync: Warning: SF project id {_projectDoc.Id.Sanitize()} QueuedCount is unexpectedly "
+                        + $"{_projectDoc.Data.Sync.QueuedCount}. Setting to 0 instead of decrementing."
+                );
+                op.Set(pd => pd.Sync.QueuedCount, 0);
+            }
+        });
 
         // Free the comment manager and versioning manager for this project from memory
         _paratextService.ClearParatextDataCaches(_userSecret, _projectDoc.Data.ParatextId);
