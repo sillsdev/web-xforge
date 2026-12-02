@@ -974,7 +974,7 @@ export class TextComponent implements AfterViewInit, OnDestroy {
   onContentChanged(delta: Delta, source: string): void {
     const preDeltaSegmentCache: IterableIterator<[string, Range]> = this.viewModel.segmentsSnapshot;
     const preDeltaEmbedCache: Readonly<Map<string, number>> = this.viewModel.embeddedElementsSnapshot;
-    this.viewModel.update(delta, source as EmitterSource, this.onlineStatusService.isOnline);
+    this.viewModel.update(delta, source as EmitterSource);
     // skip updating when only formatting changes occurred
     if (delta.ops != null && delta.ops.some(op => op.insert != null || op.delete != null)) {
       const isUserEdit: boolean = source === 'user';
@@ -1647,7 +1647,7 @@ export class TextComponent implements AfterViewInit, OnDestroy {
         this.segment != null &&
         this.segment.text === '' &&
         delta?.ops != null &&
-        delta.ops.length > 2 &&
+        delta.ops.length >= 2 &&
         delta.ops[0].retain != null &&
         delta.ops[1].insert != null &&
         delta.ops[1].insert['note-thread-embed'] != null
