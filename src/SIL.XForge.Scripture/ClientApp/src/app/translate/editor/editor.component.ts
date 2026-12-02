@@ -1597,6 +1597,9 @@ export class EditorComponent extends DataLoadingComponent implements OnDestroy, 
   }
 
   private async changeText(): Promise<void> {
+    // reset the verse selection before changing text
+    this.resetCommenterVerseSelection();
+
     if (this.projectDoc == null || this.text == null || this.chapter == null) {
       if (this.source != null) this.source.id = undefined;
       if (this.target != null) this.target.id = undefined;
@@ -1605,9 +1608,6 @@ export class EditorComponent extends DataLoadingComponent implements OnDestroy, 
     if (this.target == null) {
       return;
     }
-
-    // reset the verse selection before changing text
-    this.resetCommenterVerseSelection();
 
     if (this.source != null) {
       this.source.id = this.hasSource
