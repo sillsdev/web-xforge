@@ -8,6 +8,8 @@
           [books]="books"
           [(chapter)]="chapter"
           [chapters]="chapters"
+          [chapterSelectDisabled]="isApplyDraftInProgress"
+          [bookSelectDisabled]="isApplyDraftInProgress"
         ></app-book-chapter-chooser>
         @if (canShowSourceTab) {
           <div class="toolbar-separator">&nbsp;</div>
@@ -271,6 +273,7 @@
                   [isRightToLeft]="isTargetRightToLeft"
                   [fontSize]="fontSize"
                   [timestamp]="draftTimestamp"
+                  (applyInProgress)="isApplyDraftInProgress = $event"
                 >
                 </app-editor-draft>
               }

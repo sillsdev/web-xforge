@@ -3,7 +3,7 @@
     <mat-select
       [value]="book"
       (valueChange)="bookChanged($event)"
-      [disabled]="!!bookSelectDisabled"
+      [disabled]="bookSelectDisabled"
       [hideSingleSelectionIndicator]="true"
       panelWidth="200"
       panelClass="book-select-menu"
@@ -17,7 +17,7 @@
     <mat-select
       [value]="chapter"
       (valueChange)="chapterChanged($event)"
-      [disabled]="!!chapterSelectDisabled"
+      [disabled]="chapterSelectDisabled"
       [hideSingleSelectionIndicator]="true"
       panelClass="chapter-select-menu"
       [panelWidth]="chapters.length < 100 ? 70 : 80"
