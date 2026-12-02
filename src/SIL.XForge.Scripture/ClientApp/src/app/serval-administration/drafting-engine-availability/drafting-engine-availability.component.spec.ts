@@ -14,7 +14,11 @@ describe('DraftingEngineAvailabilityComponent', () => {
     });
 
     // Engines have the names that end users see.
-    expect(env.engineLabels).toEqual(['Core Drafting', 'Core with Refinements', 'Frontier Drafting']);
+    expect(env.engineLabels).toEqual([
+      'Core Draft Generation',
+      'Core Draft Generation with Passage Consistency',
+      'Frontier Draft Generation'
+    ]);
     expect(env.fixture.nativeElement.querySelectorAll('.engine-available').length).toBe(3);
     expect(env.fixture.nativeElement.querySelectorAll('.engine-selected').length).toBe(3);
     expect(env.component.isAvailable(DraftingEngine.Nmt)).toBeTrue();

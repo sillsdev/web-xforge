@@ -65,68 +65,6 @@ describe('DraftEngineSelectionComponent', () => {
     expect(env.engineCards[0].classList).not.toContain('selected');
   });
 
-  it('asks for acknowledgement of data sharing only while an engine that uses an LLM is selected', () => {
-    const env = new TestEnvironment({ availableEngines: [DraftingEngine.Nmt, DraftingEngine.Llm] });
-    expect(env.acknowledgement).toBeNull();
-
-    env.component.selectEngine(DraftingEngine.Llm);
-    env.fixture.detectChanges();
-
-    expect(env.acknowledgement).not.toBeNull();
-    expect(env.acknowledgement!.querySelector('a.learn-more')).not.toBeNull();
-    // The user is not told off before they have tried to save.
-    expect(env.acknowledgementRequired).toBeNull();
-  });
-
-  it('explains what is needed, rather than saving, when data sharing has not been acknowledged', fakeAsync(() => {
-    const env = new TestEnvironment({ availableEngines: [DraftingEngine.Nmt, DraftingEngine.Llm] });
-    env.component.selectEngine(DraftingEngine.Llm);
-    env.fixture.detectChanges();
-    // The button can be clicked, so that clicking it can say what is missing.
-    expect(env.saveButton.disabled).toBeFalse();
-
-    env.saveButton.click();
-    tick();
-    env.fixture.detectChanges();
-
-    expect(env.acknowledgementRequired).not.toBeNull();
-    verify(mockedProjectService.onlineSetDraftingEngine(anything(), anything())).never();
-    verify(mockedRouter.navigate(anything())).never();
-  }));
-
-  it('stops explaining as soon as data sharing is acknowledged, and then saves', fakeAsync(async () => {
-    const env = new TestEnvironment({ availableEngines: [DraftingEngine.Nmt, DraftingEngine.Llm] });
-    env.component.selectEngine(DraftingEngine.Llm);
-    await env.component.save();
-    tick();
-    env.fixture.detectChanges();
-    expect(env.acknowledgementRequired).not.toBeNull();
-
-    env.component.hasAcknowledgedDataSharing = true;
-    env.fixture.detectChanges();
-    expect(env.acknowledgementRequired).toBeNull();
-
-    await env.component.save();
-    tick();
-    verify(mockedProjectService.onlineSetDraftingEngine('project01', DraftingEngine.Llm)).once();
-  }));
-
-  it('asks for acknowledgement again, without an error, when a different engine is selected', fakeAsync(async () => {
-    const env = new TestEnvironment({
-      availableEngines: [DraftingEngine.Nmt, DraftingEngine.NmtWithLlmPostProcessing, DraftingEngine.Llm],
-      selectedEngine: DraftingEngine.NmtWithLlmPostProcessing
-    });
-    await env.component.save();
-    tick();
-    expect(env.component.showAcknowledgementRequired).toBeTrue();
-    env.component.hasAcknowledgedDataSharing = true;
-
-    env.component.selectEngine(DraftingEngine.Llm);
-
-    expect(env.component.hasAcknowledgedDataSharing).toBeFalse();
-    expect(env.component.showAcknowledgementRequired).toBeFalse();
-  }));
-
   it('saves the chosen engine and returns to the draft page', fakeAsync(async () => {
     const env = new TestEnvironment({
       availableEngines: [DraftingEngine.Nmt, DraftingEngine.Llm],
@@ -157,7 +95,6 @@ describe('DraftEngineSelectionComponent', () => {
     const env = new TestEnvironment({ availableEngines: [DraftingEngine.Nmt, DraftingEngine.Llm] });
     when(mockedProjectService.onlineSetDraftingEngine(anything(), anything())).thenReject(new Error('not allowed'));
     env.component.selectEngine(DraftingEngine.Llm);
-    env.component.hasAcknowledgedDataSharing = true;
 
     let error: unknown;
     env.component.save().catch((e: unknown) => (error = e));
@@ -243,14 +180,6 @@ class TestEnvironment {
 
   get engineCards(): HTMLElement[] {
     return Array.from(this.fixture.nativeElement.querySelectorAll('.engine-option'));
-  }
-
-  get acknowledgement(): HTMLElement | null {
-    return this.fixture.nativeElement.querySelector('.acknowledgement');
-  }
-
-  get acknowledgementRequired(): HTMLElement | null {
-    return this.fixture.nativeElement.querySelector('.acknowledgement-required');
   }
 
   get offlineNotice(): HTMLElement | null {
