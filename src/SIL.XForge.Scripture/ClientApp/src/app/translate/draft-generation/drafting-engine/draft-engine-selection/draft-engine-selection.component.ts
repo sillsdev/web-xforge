@@ -1,11 +1,11 @@
 import { Component, DestroyRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
-import { MatCheckbox } from '@angular/material/checkbox';
 import { MatIcon } from '@angular/material/icon';
 import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
 import { Router } from '@angular/router';
 import { TranslocoModule } from '@ngneat/transloco';
+import { TranslocoMarkupComponent } from 'ngx-transloco-markup';
 import { DraftConfig } from 'realtime-server/lib/esm/scriptureforge/models/translate-config';
 import { ActivatedProjectService } from 'xforge-common/activated-project.service';
 import { ExternalUrlService } from 'xforge-common/external-url.service';
@@ -30,11 +30,11 @@ import {
   imports: [
     FormsModule,
     MatButton,
-    MatCheckbox,
     MatIcon,
     MatRadioGroup,
     MatRadioButton,
     NoticeComponent,
+    TranslocoMarkupComponent,
     TranslocoModule
   ]
 })
@@ -44,11 +44,7 @@ export class DraftEngineSelectionComponent {
   availableEngines: SelectableDraftingEngine[] = [];
   /** The engine chosen on this page, which becomes the project's engine when saved. */
   selectedEngine: SelectableDraftingEngine = DEFAULT_DRAFTING_ENGINE;
-  /** Whether the user has ticked the box acknowledging that the selected engine sends text to a third party. */
-  hasAcknowledgedDataSharing: boolean = false;
   saving: boolean = false;
-  /** Whether the user has tried to save the selected engine. */
-  private saveAttempted: boolean = false;
 
   /** The engine the project uses, as last read from the project. */
   private projectEngine: SelectableDraftingEngine = DEFAULT_DRAFTING_ENGINE;
@@ -76,33 +72,15 @@ export class DraftEngineSelectionComponent {
     return this.engineInfo[this.selectedEngine].usesLlm;
   }
 
-  /** An engine that sends text to a third party can only be saved once the user has acknowledged that it does. */
-  private get needsAcknowledgement(): boolean {
-    return this.selectedEngineUsesLlm && !this.hasAcknowledgedDataSharing;
-  }
-
-  /**
-   * Whether to tell the user that they have to tick the acknowledgement box. They are told once they have tried to
-   * save without it, and until they tick it.
-   */
-  get showAcknowledgementRequired(): boolean {
-    return this.saveAttempted && this.needsAcknowledgement;
-  }
-
   selectEngine(engine: SelectableDraftingEngine): void {
     if (engine === this.selectedEngine) return;
     this.selectedEngine = engine;
-    // The acknowledgement is of the engine that was selected when the box was ticked, not of this one.
-    this.hasAcknowledgedDataSharing = false;
-    this.saveAttempted = false;
   }
 
   async save(): Promise<void> {
     const projectId: string | undefined = this.activatedProject.projectId;
     // The engine is saved on the server, so saving needs a connection. The save button is disabled while offline.
     if (projectId == null || !this.isOnline || this.saving) return;
-    this.saveAttempted = true;
-    if (this.needsAcknowledgement) return;
     if (this.selectedEngine !== this.projectEngine) {
       this.saving = true;
       try {
@@ -128,8 +106,6 @@ export class DraftEngineSelectionComponent {
     this.projectEngine = availability.selectedEngine;
     if (!this.hasLoadedProject || !this.availableEngines.includes(this.selectedEngine)) {
       this.selectedEngine = this.projectEngine;
-      this.hasAcknowledgedDataSharing = false;
-      this.saveAttempted = false;
     }
     this.hasLoadedProject = true;
   }

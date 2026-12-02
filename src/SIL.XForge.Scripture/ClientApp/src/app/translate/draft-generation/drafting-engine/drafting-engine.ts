@@ -64,7 +64,7 @@ export const SELECTABLE_DRAFTING_ENGINE_INFO: Record<SelectableDraftingEngine, S
   [DraftingEngine.NmtWithLlmPostProcessing]: {
     usesLlm: true,
     supportsMultipleBooks: false,
-    shortEnglishName: 'Core with Refinements',
+    shortEnglishName: 'Core with Options',
     text: {
       name: 'drafting_engine.name_nllb_llm',
       description: 'drafting_engine.description_nllb_llm',

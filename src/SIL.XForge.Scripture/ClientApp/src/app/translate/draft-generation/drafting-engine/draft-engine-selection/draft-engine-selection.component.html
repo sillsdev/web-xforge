@@ -29,14 +29,10 @@
 
   @if (selectedEngineUsesLlm) {
     <div class="acknowledgement">
-      <mat-checkbox [(ngModel)]="hasAcknowledgedDataSharing">
-        {{ t("acknowledge") }}
-      </mat-checkbox>
-      <a class="learn-more" [href]="urlService.understandingDrafts" target="_blank">{{ t("learn_more") }}</a>
+      <app-notice icon="info" mode="basic" type="light" class="third-party-reminder">
+        <transloco key="draft_engine_selection.third_party_reminder"></transloco>
+      </app-notice>
     </div>
-    @if (showAcknowledgementRequired) {
-      <p class="acknowledgement-required error-text">{{ t("acknowledgement_required") }}</p>
-    }
   }
 
   @if (!isOnline) {
