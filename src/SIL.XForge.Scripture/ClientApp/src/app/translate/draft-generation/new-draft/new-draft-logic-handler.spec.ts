@@ -1,7 +1,7 @@
 import { DestroyRef } from '@angular/core';
 import { Canon } from '@sillsdev/scripture';
 import { createTestProjectProfile } from 'realtime-server/lib/esm/scriptureforge/models/sf-project-test-data';
-import { ProjectScriptureRange } from 'realtime-server/lib/esm/scriptureforge/models/translate-config';
+import { DraftingEngine, ProjectScriptureRange } from 'realtime-server/lib/esm/scriptureforge/models/translate-config';
 import { BehaviorSubject, filter, firstValueFrom, of } from 'rxjs';
 import { instance, mock, resetCalls, verify, when } from 'ts-mockito';
 import { ActivatedProjectService } from 'xforge-common/activated-project.service';
@@ -11,6 +11,8 @@ import { chapterCounts } from '../../../shared/progress-service/progress.service
 import { VerboseScriptureRange } from '../../../shared/scripture-range';
 import { DraftSource, DraftSourcesAsArrays } from '../draft-source';
 import { DraftSourcesService } from '../draft-sources.service';
+import { SelectableDraftingEngine } from '../drafting-engine/drafting-engine';
+import { DraftingEngineService } from '../drafting-engine/drafting-engine.service';
 import { DraftProgressService } from './draft-progress.service';
 import { ExcludedDraftingBook, NewDraftLogicHandler } from './new-draft-logic-handler';
 
@@ -37,7 +39,8 @@ describe('NewDraftLogicHandler', () => {
     targetProjectBooksChapters: 'GEN1-5;MAT1-28;MRK1-16;LUK1-24;JHN1-21',
     trainingSourcesBooksChapters: {
       'training-source-1-id': FULL_CANON_SCRIPTURE_RANGE
-    }
+    },
+    draftingEngine: DraftingEngine.Nmt
   } as const satisfies TestState;
 
   const teamWithTwoTrainingSources = {
@@ -51,7 +54,8 @@ describe('NewDraftLogicHandler', () => {
     trainingSourcesBooksChapters: {
       'training-source-1-id': FULL_CANON_SCRIPTURE_RANGE,
       'training-source-2-id': FULL_CANON_SCRIPTURE_RANGE
-    }
+    },
+    draftingEngine: DraftingEngine.Nmt
   } as const satisfies TestState;
 
   describe('initialization', () => {
@@ -237,6 +241,20 @@ describe('NewDraftLogicHandler', () => {
       env.logicHandler.selectDraftingBooks(['GEN']);
       // Remaining undrafted chapters automatically selected
       expect(env.selectedDraftingScriptureRange).toBe('GEN6-50');
+    });
+
+    it('offers to draft a subset of chapters of a book when the drafting engine supports it', async () => {
+      const env = new TestEnvironment({
+        ...teamStartingToTranslateGenesis,
+        targetProjectBooksChapters: 'GEN;EXO;1JN1-5',
+        draftingEngine: DraftingEngine.Llm
+      });
+      await env.waitForInit();
+
+      env.logicHandler.selectDraftingBooks(['1JN']);
+
+      expect(env.booksOfferedForPartialDrafting).toEqual(['1JN']);
+      expect(env.selectedDraftingScriptureRange).toBe('1JN1-5');
     });
 
     it('offers to draft a subset of chapters of a partially completed book and defaults to the remaining undrafted chapters', async () => {
@@ -775,7 +793,8 @@ describe('NewDraftLogicHandler', () => {
         targetProjectBooksChapters: 'MRK1-7;LUK1-24',
         trainingSourcesBooksChapters: {
           'training-source-1-id': 'MRK1-16;LUK1-24'
-        }
+        },
+        draftingEngine: DraftingEngine.Nmt
       });
       await env.waitForInit();
 
@@ -1020,6 +1039,25 @@ describe('NewDraftLogicHandler', () => {
       expect(() => env.logicHandler.selectTargetTrainingBooks(['MAT'])).toThrow();
     });
 
+    it('offers partial target training for a book when the drafting engine supports it', async () => {
+      const env = new TestEnvironment({
+        ...teamStartingToTranslateGenesis,
+        targetProjectBooksChapters: 'GEN;EXO;1JN1-5',
+        draftingEngine: DraftingEngine.Llm
+      });
+      await env.waitForInit();
+
+      env.logicHandler.selectDraftingBooks(['1JN']);
+      env.logicHandler.selectDraftingChapters('1JN', '1-2');
+      expect(env.selectedDraftingScriptureRange).toBe('1JN1-2');
+
+      env.logicHandler.setInputMode('training_books');
+      env.logicHandler.selectTargetTrainingBooks(['1JN']);
+
+      expect(env.booksOfferedForPartialTargetTraining).toEqual(['1JN']);
+      expect(env.selectedTargetTrainingScriptureRange).toBe('1JN3-5');
+    });
+
     it('offers partial target training for a book that was partially drafted with target chapters remaining', async () => {
       const env = new TestEnvironment(teamStartingToTranslateGenesis);
       await env.waitForInit();
@@ -1091,6 +1129,7 @@ describe('NewDraftLogicHandler', () => {
 
 const mockedActivatedProjectService = mock(ActivatedProjectService);
 const mockedSFProjectService = mock(SFProjectService);
+const mockedDraftingEngineService = mock(DraftingEngineService);
 const mockedDraftSourcesService = mock(DraftSourcesService);
 const mockedDraftProgressService = mock(DraftProgressService);
 
@@ -1129,6 +1168,9 @@ interface TestState {
 
   /** The books that exist in the target project's text list (membership, independent of content). Defaults to undefined (no texts). */
   targetTextBooks?: string[];
+
+  /** The drafting engine that the project is using */
+  draftingEngine: SelectableDraftingEngine;
 }
 
 class TestEnvironment {
@@ -1136,6 +1178,7 @@ class TestEnvironment {
 
   activatedProjectService = instance(mockedActivatedProjectService);
   sfProjectService = instance(mockedSFProjectService);
+  draftingEngineService = instance(mockedDraftingEngineService);
   draftSourcesService = instance(mockedDraftSourcesService);
   draftProgressService = instance(mockedDraftProgressService);
 
@@ -1168,7 +1211,8 @@ class TestEnvironment {
           })),
           lastSelectedTrainingScriptureRanges: state.previouslySelectedTrainingScriptureRanges,
           lastSelectedTrainingDataFiles: [],
-          lastSelectedTranslationScriptureRanges: state.lastSelectedTranslationScriptureRanges
+          lastSelectedTranslationScriptureRanges: state.lastSelectedTranslationScriptureRanges,
+          draftingEngine: state.draftingEngine
         }
       }
     });
@@ -1179,6 +1223,10 @@ class TestEnvironment {
     when(mockedActivatedProjectService.projectDoc).thenReturn({ data: project } as SFProjectProfileDoc);
     when(mockedActivatedProjectService.projectDoc$).thenReturn(of({ data: project } as SFProjectProfileDoc));
     when(mockedSFProjectService.getProfile(projectId)).thenResolve({ data: project } as SFProjectProfileDoc);
+
+    when(mockedDraftingEngineService.selectedEngineSupportsPerChapterDrafting).thenReturn(
+      state.draftingEngine === DraftingEngine.Llm
+    );
 
     when(mockedDraftSourcesService.getDraftProjectSources()).thenReturn(
       sources$ ??
@@ -1220,6 +1268,7 @@ class TestEnvironment {
 
     this.logicHandler = new NewDraftLogicHandler(
       this.activatedProjectService,
+      this.draftingEngineService,
       this.draftSourcesService,
       this.draftProgressService,
       mockDestroyRef
