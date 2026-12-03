@@ -131,9 +131,9 @@ export class NewDraftComponent {
 
   constructor(
     private readonly activatedProjectService: ActivatedProjectService,
-    private readonly draftSourcesService: DraftSourcesService,
+    draftSourcesService: DraftSourcesService,
     private readonly draftGenerationService: DraftGenerationService,
-    private readonly progressService: DraftProgressService,
+    progressService: DraftProgressService,
     readonly i18n: I18nService,
     readonly featureFlags: FeatureFlagService,
     protected readonly onlineStatusService: OnlineStatusService,
@@ -151,10 +151,11 @@ export class NewDraftComponent {
     private readonly destroyRef: DestroyRef
   ) {
     this.logicHandler = new NewDraftLogicHandler(
-      this.activatedProjectService,
-      this.draftSourcesService,
-      this.progressService,
-      this.destroyRef
+      activatedProjectService,
+      draftingEngines,
+      draftSourcesService,
+      progressService,
+      destroyRef
     );
 
     void this.init();

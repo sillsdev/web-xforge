@@ -38,6 +38,26 @@ describe('DraftingEngineService', () => {
     expect(env.service.pagePath).toBe('/projects/project01/draft-generation/translation-engine');
   });
 
+  describe('selectedEngineSupportsPerChapterDrafting', () => {
+    it('is false for NMT', () => {
+      const env = new TestEnvironment({ draftingEngine: DraftingEngine.Nmt });
+
+      expect(env.service.selectedEngineSupportsPerChapterDrafting).toBeFalse();
+    });
+
+    it('is false to NMT+LLM', () => {
+      const env = new TestEnvironment({ draftingEngine: DraftingEngine.NmtWithLlmPostProcessing });
+
+      expect(env.service.selectedEngineSupportsPerChapterDrafting).toBeFalse();
+    });
+
+    it('is true for LLM', () => {
+      const env = new TestEnvironment({ availableDraftingEngines: [DraftingEngine.Llm] });
+
+      expect(env.service.shouldShow(DraftingEngine.Nmt)).toBeTrue();
+    });
+  });
+
   describe('shouldShow', () => {
     it('is false for the default engine of a project that has no other engine', () => {
       const env = new TestEnvironment({});
