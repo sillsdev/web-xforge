@@ -8,6 +8,7 @@ import { ChapterSet, VerboseScriptureRange } from '../../../shared/scripture-ran
 import { projectLabel } from '../../../shared/utils';
 import { DraftSourcesAsArrays } from '../draft-source';
 import { DraftSourcesService } from '../draft-sources.service';
+import { DraftingEngineService } from '../drafting-engine/drafting-engine.service';
 import { DraftProgressService } from './draft-progress.service';
 
 /**
@@ -142,6 +143,7 @@ export class NewDraftLogicHandler {
 
   constructor(
     private readonly activatedProjectService: ActivatedProjectService,
+    private readonly draftingEngineService: DraftingEngineService,
     private readonly draftSourcesService: DraftSourcesService,
     private readonly progressService: DraftProgressService,
     private readonly destroyRef: DestroyRef
@@ -445,6 +447,7 @@ export class NewDraftLogicHandler {
   }
 
   private isBookEligibleForPartialDrafting(bookId: string): boolean {
+    if (this.draftingEngineService.selectedEngineSupportsPerChapterDrafting) return true;
     const sourceChapterCount = this.availableDraftingScriptureRange.books.get(bookId)?.count();
     const targetChaptersWithContent = this.targetProjectScriptureRange.books.get(bookId)?.count();
 
