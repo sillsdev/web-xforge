@@ -13,6 +13,7 @@ import { TranslocoMarkupModule } from 'ngx-transloco-markup';
 import { Delta } from 'quill';
 import { SFProjectProfile } from 'realtime-server/lib/esm/scriptureforge/models/sf-project';
 import {
+  DraftingEngine,
   DraftUsfmConfig,
   ParagraphBreakFormat,
   QuoteFormat
@@ -73,6 +74,7 @@ export class DraftUsfmFormatComponent extends DataLoadingComponent implements Af
   paragraphBreakFormat = ParagraphBreakFormat;
   quoteStyle = QuoteFormat;
   showDraftSourceWarning: boolean = false;
+  showQuoteStyle: boolean = false;
   sourceProjectName?: string;
 
   paragraphFormat = new FormControl<ParagraphBreakFormat>(ParagraphBreakFormat.BestGuess);
@@ -114,6 +116,10 @@ export class DraftUsfmFormatComponent extends DataLoadingComponent implements Af
       .subscribe(async projectId => {
         const currentBuild = await firstValueFrom(this.draftGenerationService.getLastCompletedBuild(projectId));
         this.canDenormalizeQuotes = currentBuild?.additionalInfo?.canDenormalizeQuotes;
+        this.showQuoteStyle = !(
+          currentBuild?.additionalInfo?.translationEngineType === DraftingEngine.Llm ||
+          currentBuild?.additionalInfo?.translationEngineType === DraftingEngine.NmtWithLlmPostProcessing
+        );
       });
   }
 
