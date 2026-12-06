@@ -3088,7 +3088,7 @@ public class MachineApiServiceTests
         var translationBuild = new TranslationBuild
         {
             EngineType = MachineProjectService.Nmt,
-            Enhancements = [new Enhancement { Model = "openai/gpt-example", Type = "polish" }],
+            PostEditingOptions = [new PostEditingOption { Model = "openai/gpt-example", Type = "polish" }],
         };
         DraftingEngine? actual = MachineApiService.GetDraftingEngine(translationBuild);
         Assert.That(actual, Is.EqualTo(DraftingEngine.NmtWithLlmPostProcessing));
