@@ -3784,7 +3784,7 @@ public partial class MachineApiService(
         {
             MachineProjectService.Echo => DraftingEngine.Echo,
             MachineProjectService.Llm => DraftingEngine.Llm,
-            MachineProjectService.Nmt when translationBuild.Enhancements?.Count > 0 =>
+            MachineProjectService.Nmt when translationBuild.PostEditingOptions?.Count > 0 =>
                 DraftingEngine.NmtWithLlmPostProcessing,
             MachineProjectService.Nmt when (trainedOnSteps ?? maxSteps) == MachineProjectService.FastTrainingSteps =>
                 DraftingEngine.NmtWithFastTraining,

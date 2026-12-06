@@ -1116,7 +1116,7 @@ public class MachineProjectService(
         // options "model": "model/name-goes-here" for LLM and "post_edit_model": "model/name-goes-here" for NMT+LLM
         if (buildConfig.DraftingEngine == DraftingEngine.NmtWithLlmPostProcessing)
         {
-            translationBuildConfig.Enhancements = [new EnhancementConfig { Type = "polish" }];
+            translationBuildConfig.PostEditingOptions = [new PostEditingOptionConfig { Type = "polish" }];
         }
 
         // The legacy draft UI does not specify an explicit target training range, so it is derived here from the

@@ -1215,8 +1215,8 @@
       },
       "Serval.Client": {
         "type": "Transitive",
-        "resolved": "1.23.0",
-        "contentHash": "A3ZywBHHjzjtANSj955OO32j0Fu6Lud3kyuCmbD3GOx5c9yCehGzRgisisjLY7kXtHWb7P7kH2G+jcmMrLwZ1g==",
+        "resolved": "1.23.1",
+        "contentHash": "QRSlKAgIgMhW74xxsUi/3aT2mU5f5yj2ets80/CCjJTeRLFiOb5AuBsKEFdG84snkMGZY9aXjLPN5W2ebcMbwQ==",
         "dependencies": {
           "Newtonsoft.Json": "13.0.4",
           "System.ComponentModel.Annotations": "5.0.0"
@@ -1647,7 +1647,7 @@
           "SIL.Converters.Usj": "[1.0.0, )",
           "SIL.Machine": "[3.9.7, )",
           "SIL.XForge": "[1.0.0, )",
-          "Serval.Client": "[1.23.0, )",
+          "Serval.Client": "[1.23.1, )",
           "Swashbuckle.AspNetCore": "[10.3.1, )",
           "Swashbuckle.AspNetCore.Newtonsoft": "[10.3.1, )"
         }
