@@ -6,7 +6,8 @@ import {
   ErrorHandler,
   importProvidersFrom,
   inject,
-  provideAppInitializer
+  provideAppInitializer,
+  provideZoneChangeDetection
 } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
@@ -51,6 +52,7 @@ ExceptionHandlingService.initBugsnag();
 
 bootstrapApplication(AppComponent, {
   providers: [
+    provideZoneChangeDetection(),
     { provide: 'BASE_URL', useFactory: getBaseUrl, deps: [] as any[] },
     { provide: TypeRegistry, useValue: SF_TYPE_REGISTRY },
     { provide: ProjectService, useExisting: SFProjectService },

@@ -9,6 +9,7 @@ import {
   EventEmitter,
   Inject,
   Input,
+  NgZone,
   OnDestroy,
   Output
 } from '@angular/core';
@@ -309,6 +310,7 @@ export class TextComponent implements AfterViewInit, OnDestroy {
   private _placeholder?: string;
   private project?: SFProjectProfile;
   private currentUserDoc?: UserDoc;
+  private readonly currentUserDocPromise: Promise<UserDoc>;
   private readonly cursorColorStorageKey = 'cursor_color';
   private isDestroyed: boolean = false;
   private localPresenceChannel?: LocalPresence<PresenceData>;
@@ -335,6 +337,7 @@ export class TextComponent implements AfterViewInit, OnDestroy {
     readonly viewModel: TextViewModel,
     private readonly textDocService: TextDocService,
     private readonly quillFormatRegistry: QuillFormatRegistryService,
+    private readonly ngZone: NgZone,
     @Inject(DOCUMENT) private document: Document,
     @Inject(WINDOW) private window: Window
   ) {
@@ -345,7 +348,8 @@ export class TextComponent implements AfterViewInit, OnDestroy {
       localStorage.setItem(this.cursorColorStorageKey, localCursorColor);
     }
     this.cursorColor = localCursorColor;
-    void this.userService.getCurrentUser().then((userDoc: UserDoc) => {
+    this.currentUserDocPromise = this.userService.getCurrentUser();
+    void this.currentUserDocPromise.then((userDoc: UserDoc) => {
       this.currentUserDoc = userDoc;
       this.currentUserDoc.changes$
         .pipe(quietTakeUntilDestroyed(this.destroyRef, { logWarnings: false }))
@@ -574,10 +578,6 @@ export class TextComponent implements AfterViewInit, OnDestroy {
     return this.id?.projectId ?? '';
   }
 
-  get userProjects(): string[] {
-    return this.currentUserDoc?.data?.sites[environment.siteId]?.projects ?? [];
-  }
-
   ngAfterViewInit(): void {
     this.onlineStatusService.onlineStatus$.pipe(quietTakeUntilDestroyed(this.destroyRef)).subscribe(async isOnline => {
       this.changeDetector.detectChanges();
@@ -684,6 +684,15 @@ export class TextComponent implements AfterViewInit, OnDestroy {
     this.onCreateSub?.unsubscribe();
     this.onDeleteSub?.unsubscribe();
     this.localSystemChangesSub?.unsubscribe();
+  }
+
+  /**
+   * Runs a handler for an ngx-quill output inside the Angular zone. Since v30, ngx-quill creates the editor in
+   * afterNextRender (which runs outside the zone) and emits its outputs straight from Quill's listeners, so without this
+   * the handlers would run outside the zone and change detection would not follow editor events.
+   */
+  protected inAngularZone<T extends unknown[]>(handler: (...args: T) => unknown, ...args: T): void {
+    this.ngZone.run(() => handler.apply(this, args));
   }
 
   onEditorCreated(editor: Quill): void {
@@ -1130,11 +1139,11 @@ export class TextComponent implements AfterViewInit, OnDestroy {
     if (this.id == null) throw new Error('Invalid state. id is null.');
     const id: TextDocId = this.id;
     this.project = undefined;
-    if (!this.userProjects?.includes(this.projectId)) {
+    if (!(await this.isUserOnProject(id.projectId))) {
       this.loadingState = 'permission-denied';
       return false;
     }
-    const profileDoc: SFProjectProfileDoc = await this.projectService.getProfile(this.projectId);
+    const profileDoc: SFProjectProfileDoc = await this.projectService.getProfile(id.projectId);
     if (profileDoc.data == null) throw new Error('Failed to fetch project profile.');
     this.project = profileDoc.data;
     const chapterExists = this.project.texts.some(
@@ -2058,14 +2067,24 @@ export class TextComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  /**
+   * Waits for the current user doc, because callers can run before it has loaded (e.g. from onEditorCreated, which
+   * ngx-quill emits as soon as the editor exists).
+   */
+  private async isUserOnProject(projectId: string): Promise<boolean> {
+    const userDoc: UserDoc = await this.currentUserDocPromise;
+    return userDoc.data?.sites[environment.siteId]?.projects.includes(projectId) ?? false;
+  }
+
   private async setLangFromText(): Promise<void> {
     if (this.id == null) {
       return;
     }
-    if (!this.userProjects?.includes(this.projectId)) {
+    const projectId: string = this.id.projectId;
+    if (!(await this.isUserOnProject(projectId))) {
       return;
     }
-    const project = (await this.projectService.getProfile(this.projectId)).data;
+    const project = (await this.projectService.getProfile(projectId)).data;
     if (project == null) {
       return;
     }

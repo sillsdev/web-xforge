@@ -16,9 +16,9 @@
   [readOnly]="readOnlyEnabled"
   [formats]="allowedFormats"
   [modules]="modules"
-  (onEditorCreated)="onEditorCreated($event)"
-  (onContentChanged)="onContentChanged($event.delta, $event.source)"
-  (onSelectionChanged)="onSelectionChanged($event.range)"
+  (onEditorCreated)="inAngularZone(onEditorCreated, $event)"
+  (onContentChanged)="inAngularZone(onContentChanged, $event.delta, $event.source)"
+  (onSelectionChanged)="inAngularZone(onSelectionChanged, $event.range)"
   [ngClass]="{
     'read-only-editor': readOnlyEnabled,
     'template-editor': !readOnlyEnabled,
@@ -31,7 +31,7 @@
   [dir]="$any(textDirection)"
   [lang]="lang"
   [attr.data-browser-engine]="browserEngine"
-  (onBlur)="toggleFocus(false)"
-  (onFocus)="toggleFocus(true)"
+  (onBlur)="inAngularZone(toggleFocus, false)"
+  (onFocus)="inAngularZone(toggleFocus, true)"
 >
 </quill-editor>

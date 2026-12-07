@@ -3,7 +3,7 @@ import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Location } from '@angular/common';
 import { DebugElement, NgZone } from '@angular/core';
-import { ComponentFixture, discardPeriodicTasks, fakeAsync, flush, TestBed, tick } from '@angular/core/testing';
+import { ComponentFixture, discardPeriodicTasks, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { MatDialog, MatDialogConfig, MatDialogRef } from '@angular/material/dialog';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { By } from '@angular/platform-browser';
@@ -197,7 +197,7 @@ describe('EditorComponent', () => {
 
   it('sharing is only enabled for administrators', fakeAsync(() => {
     const env = new TestEnvironment();
-    flush();
+    env.wait();
     env.routeWithParams({ projectId: 'project02', bookId: 'MAT' });
     env.wait();
     // Null for non admins
@@ -213,7 +213,7 @@ describe('EditorComponent', () => {
 
   it('response to remote text deletion', fakeAsync(() => {
     const env = new TestEnvironment();
-    flush();
+    env.wait();
     env.routeWithParams({ projectId: 'project02', bookId: 'MAT' });
     env.wait();
 
@@ -572,24 +572,22 @@ describe('EditorComponent', () => {
 
     it('change chapters', fakeAsync(() => {
       const env = new TestEnvironment();
-      env.ngZone.run(() => {
-        env.setProjectUserConfig({ selectedBookNum: 40, selectedChapterNum: 1, selectedSegment: 'verse_1_1' });
-        env.wait();
-        expect(env.component.chapter).toBe(1);
-        expect(env.component.target!.segmentRef).toBe('verse_1_1');
+      env.setProjectUserConfig({ selectedBookNum: 40, selectedChapterNum: 1, selectedSegment: 'verse_1_1' });
+      env.wait();
+      expect(env.component.chapter).toBe(1);
+      expect(env.component.target!.segmentRef).toBe('verse_1_1');
 
-        env.component.chapter = 2;
-        env.routeWithParams({ projectId: 'project01', bookId: 'MAT', chapter: '2' });
-        env.wait();
-        const verseText = env.component.target!.getSegmentText('verse_2_1');
-        expect(verseText).toBe('target: chapter 2, verse 1.');
-        expect(env.component.target!.segmentRef).toEqual('verse_1_1');
+      env.component.chapter = 2;
+      env.routeWithParams({ projectId: 'project01', bookId: 'MAT', chapter: '2' });
+      env.wait();
+      const verseText = env.component.target!.getSegmentText('verse_2_1');
+      expect(verseText).toBe('target: chapter 2, verse 1.');
+      expect(env.component.target!.segmentRef).toEqual('verse_1_1');
 
-        env.component.chapter = 1;
-        env.routeWithParams({ projectId: 'project01', bookId: 'MAT', chapter: '1' });
-        env.wait();
-        expect(env.component.target!.segmentRef).toBe('verse_1_1');
-      });
+      env.component.chapter = 1;
+      env.routeWithParams({ projectId: 'project01', bookId: 'MAT', chapter: '1' });
+      env.wait();
+      expect(env.component.target!.segmentRef).toBe('verse_1_1');
       env.dispose();
     }));
 
@@ -2983,24 +2981,22 @@ describe('EditorComponent', () => {
 
     it('deselects a verse when bottom sheet is open and chapter changed', fakeAsync(() => {
       const env = new TestEnvironment();
-      env.ngZone.run(() => {
-        env.setProjectUserConfig();
-        env.breakpointObserver.matchedResult = true;
-        env.wait();
+      env.setProjectUserConfig();
+      env.breakpointObserver.matchedResult = true;
+      env.wait();
 
-        const segmentRef = 'verse_1_1';
-        env.setSelectionAndInsertNote(segmentRef);
-        expect(env.mobileNoteTextArea).toBeTruthy();
-        env.component.chapter = 2;
-        env.routeWithParams({ projectId: 'project01', bookId: 'MAT', chapter: '2' });
-        env.wait();
-        env.clickSegmentRef('verse_2_2');
-        env.wait();
-        const verse1Elem: HTMLElement = env.getSegmentElement('verse_2_1')!;
-        expect(verse1Elem.classList).not.toContain('commenter-selection');
-        const verse2Elem: HTMLElement = env.getSegmentElement('verse_2_2')!;
-        expect(verse2Elem.classList).toContain('commenter-selection');
-      });
+      const segmentRef = 'verse_1_1';
+      env.setSelectionAndInsertNote(segmentRef);
+      expect(env.mobileNoteTextArea).toBeTruthy();
+      env.component.chapter = 2;
+      env.routeWithParams({ projectId: 'project01', bookId: 'MAT', chapter: '2' });
+      env.wait();
+      env.clickSegmentRef('verse_2_2');
+      env.wait();
+      const verse1Elem: HTMLElement = env.getSegmentElement('verse_2_1')!;
+      expect(verse1Elem.classList).not.toContain('commenter-selection');
+      const verse2Elem: HTMLElement = env.getSegmentElement('verse_2_2')!;
+      expect(verse2Elem.classList).toContain('commenter-selection');
       env.dispose();
     }));
 
@@ -3619,7 +3615,7 @@ describe('EditorComponent', () => {
 
         env.component['targetEditorLoaded$'].next();
         expect(spyConsolidate).not.toHaveBeenCalled();
-        flush();
+        env.dispose();
       }));
 
       it('should remove the source tab when the source project is removed and tab groups are consolidated', fakeAsync(() => {
@@ -4034,6 +4030,7 @@ describe('EditorComponent', () => {
     describe('tab header tooltips', () => {
       it('should show source tab header tooltip', fakeAsync(async () => {
         const env = new TestEnvironment();
+        env.wait();
         const tooltipHarness = await env.harnessLoader.getHarness(
           MatTooltipHarness.with({ selector: '#source-text-area .tab-header-content' })
         );
@@ -4047,6 +4044,7 @@ describe('EditorComponent', () => {
 
       it('should show target tab header tooltip', fakeAsync(async () => {
         const env = new TestEnvironment();
+        env.wait();
         const tooltipHarness = await env.harnessLoader.getHarness(
           MatTooltipHarness.with({ selector: '#target-text-area .tab-header-content' })
         );

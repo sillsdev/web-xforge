@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, ErrorHandler } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -90,7 +89,6 @@ const PAGES_BY_ORDER = [
     FormsModule,
     TranslocoModule,
     TranslocoMarkupModule,
-    CommonModule,
     L10nNumberPipe,
     RouterLink
   ]
