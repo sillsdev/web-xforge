@@ -164,6 +164,45 @@ describe('TextComponent', () => {
     expect(env2.component.placeholder).toEqual('text.permission_denied');
   }));
 
+  it('loads the text when the current user doc arrives after the editor is created', fakeAsync(() => {
+    let resolveCurrentUser!: (userDoc: UserDoc) => void;
+    const env = new TestEnvironment({
+      callback: () =>
+        when(mockedUserService.getCurrentUser()).thenReturn(
+          new Promise<UserDoc>(resolve => (resolveCurrentUser = resolve))
+        )
+    });
+    env.id = env.matTextDocId;
+    env.waitForEditor();
+    expect(env.component.editor).withContext('setup: editor created').toBeDefined();
+    expect(env.component.placeholder).toEqual('text.loading');
+    verify(mockedProjectService.getText(anything())).never();
+
+    void env.realtimeService.subscribe<UserDoc>(UserDoc.COLLECTION, 'user01').then(resolveCurrentUser);
+    env.waitForEditor();
+
+    expect(env.component.placeholder).not.toEqual('text.permission_denied');
+    verify(mockedProjectService.getText(anything())).once();
+    expect(env.getSegment('verse_1_1')).not.toBeNull();
+  }));
+
+  it('denies permission when the current user is not on the project', fakeAsync(() => {
+    const env = new TestEnvironment({
+      callback: env => {
+        env.realtimeService.addSnapshot<User>(UserDoc.COLLECTION, { id: 'user02', data: createTestUser({}, 2) });
+        when(mockedUserService.getCurrentUser()).thenCall(() =>
+          env.realtimeService.subscribe(UserDoc.COLLECTION, 'user02')
+        );
+      }
+    });
+    env.id = env.matTextDocId;
+    env.waitForEditor();
+
+    expect(env.component.placeholder).toEqual('text.permission_denied');
+    verify(mockedProjectService.getText(anything())).never();
+    expect(env.getSegment('verse_1_1')).toBeNull();
+  }));
+
   it('placeholder uses specified placeholder input', fakeAsync(() => {
     // TextComponent allows a placeholder to be specified to override the default no-content message.
 
