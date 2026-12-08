@@ -98,9 +98,9 @@
       },
       "Serval.Client": {
         "type": "Direct",
-        "requested": "[1.22.0, )",
-        "resolved": "1.22.0",
-        "contentHash": "rhAxIUOlIXC9okCjY6ymbgLlmYhfwGR7+vDOTRwgUqc6XQRJAomZHaEThjfPFtAmenk/dZwS5JlzzYae+vtr/g==",
+        "requested": "[1.23.1, )",
+        "resolved": "1.23.1",
+        "contentHash": "QRSlKAgIgMhW74xxsUi/3aT2mU5f5yj2ets80/CCjJTeRLFiOb5AuBsKEFdG84snkMGZY9aXjLPN5W2ebcMbwQ==",
         "dependencies": {
           "Newtonsoft.Json": "13.0.4",
           "System.ComponentModel.Annotations": "5.0.0"
