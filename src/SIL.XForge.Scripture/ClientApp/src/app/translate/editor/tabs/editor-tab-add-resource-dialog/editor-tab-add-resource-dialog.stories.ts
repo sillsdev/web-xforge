@@ -1,15 +1,17 @@
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Meta, moduleMetadata } from '@storybook/angular';
 import { SFProjectRole } from 'realtime-server/lib/esm/scriptureforge/models/sf-project-role';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { instance, mock, when } from 'ts-mockito';
 import { OnlineStatusService } from 'xforge-common/online-status.service';
+import { SFUserProjectsService } from 'xforge-common/user-projects.service';
 import {
   MatDialogLaunchComponent,
   matDialogStory,
   MatDialogStoryConfig
 } from '../../../../../../.storybook/util/mat-dialog-launch';
 import { ParatextProject } from '../../../../core/models/paratext-project';
+import { SFProjectProfileDoc } from '../../../../core/models/sf-project-profile-doc';
 import { ParatextService } from '../../../../core/paratext.service';
 import { PermissionsService } from '../../../../core/permissions.service';
 import { SFProjectService } from '../../../../core/sf-project.service';
@@ -17,14 +19,13 @@ import {
   EditorTabAddResourceDialogComponent,
   EditorTabAddResourceDialogData
 } from './editor-tab-add-resource-dialog.component';
-import { EditorTabAddResourceDialogService } from './editor-tab-add-resource-dialog.service';
 
-const mockEditorTabAddResourceDialogService = mock(EditorTabAddResourceDialogService);
 const mockSFProjectService = mock(SFProjectService);
 const mockParatextService = mock(ParatextService);
 const mockMatDialogRef = mock(MatDialogRef);
 const mockPermissionsService = mock(PermissionsService);
 const mockOnlineStatusService = mock(OnlineStatusService);
+const mockUserProjectsService = mock(SFUserProjectsService);
 
 /** See also editor-tab-add-resource-dialog.component.spec.ts createTestParatextProject(). */
 function createTestParatextProject(index: number, overrides?: Partial<ParatextProject>): ParatextProject {
@@ -87,11 +88,11 @@ const meta: Meta<StoryAppState> = {
         resources = undefined;
       }
 
-      when(mockEditorTabAddResourceDialogService.getProjects()).thenResolve(projects);
-      when(mockEditorTabAddResourceDialogService.getResources()).thenResolve(resources);
+      when(mockParatextService.getProjects()).thenResolve(projects);
+      when(mockParatextService.getResources()).thenResolve(resources);
 
       if (context.args.stillFetchingProjects) {
-        when(mockEditorTabAddResourceDialogService.getProjects()).thenReturn(
+        when(mockParatextService.getProjects()).thenReturn(
           new Promise((_resolve, _reject) => {
             // Never resolve.
           })
@@ -99,9 +100,11 @@ const meta: Meta<StoryAppState> = {
       }
 
       if (context.args.errorLoadingProjectList || context.args.online === false) {
-        when(mockEditorTabAddResourceDialogService.getProjects()).thenReject(new Error('Problem'));
-        when(mockEditorTabAddResourceDialogService.getResources()).thenReject(new Error('Problem'));
+        when(mockParatextService.getProjects()).thenReject(new Error('Problem'));
+        when(mockParatextService.getResources()).thenReject(new Error('Problem'));
       }
+
+      when(mockUserProjectsService.projectDocs$).thenReturn(new BehaviorSubject<SFProjectProfileDoc[]>([]));
 
       return story();
     }
@@ -122,11 +125,11 @@ export default meta;
 const dialogStoryConfig: MatDialogStoryConfig = {
   imports: [EditorTabAddResourceDialogComponent],
   providers: [
-    { provide: EditorTabAddResourceDialogService, useValue: instance(mockEditorTabAddResourceDialogService) },
     { provide: SFProjectService, useValue: instance(mockSFProjectService) },
     { provide: ParatextService, useValue: instance(mockParatextService) },
     { provide: PermissionsService, useValue: instance(mockPermissionsService) },
     { provide: MatDialogRef, useValue: instance(mockMatDialogRef) },
+    { provide: SFUserProjectsService, useValue: instance(mockUserProjectsService) },
     { provide: OnlineStatusService, useValue: instance(mockOnlineStatusService) },
     { provide: MAT_DIALOG_DATA, useValue: {} }
   ]
