@@ -39,7 +39,7 @@ public class HgWrapper : IHgWrapper
     /// <param name="repository">The repository.</param>
     /// <param name="backupFile">The backup file to create. This string must be encoded correctly.</param>
     public void BackupRepository(string repository, string backupFile) =>
-        RunCommand(repository, $"bundle -a --type v2 \"{backupFile}\"");
+        RunCommand(repository, $"bundle -a --type zstd-v2 \"{backupFile}\"");
 
     /// <summary>
     /// Returns a graph of recent commits in the repository.
