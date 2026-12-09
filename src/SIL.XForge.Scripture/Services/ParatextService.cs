@@ -687,6 +687,105 @@ public class ParatextService : DisposableBase, IParatextService
     }
 
     /// <summary>
+    /// Gets the organizations that manage a project's registration in the Paratext Registry.
+    /// </summary>
+    /// <param name="userSecret">The user secret of a member of the project.</param>
+    /// <param name="paratextId">The Paratext project identifier.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The managing organizations, and whether this is an independent translator's project.</returns>
+    /// <remarks>
+    /// <para>
+    /// This returns every managing organization of the project, whichever member makes the call. The Registry's
+    /// "Independent Translators" organization is not counted as a managing organization; if it is the only one,
+    /// no organizations are returned and the project is an independent translator's project.
+    /// </para>
+    /// <para>
+    /// Do not use the "managingOrgs" field of GET projects/{id}. Despite its name, it is a copy of the project's
+    /// rights holders rather than the organizations that manage its registration.
+    /// </para>
+    /// </remarks>
+    public async Task<ManagingParty> GetManagingPartyAsync(
+        UserSecret userSecret,
+        string paratextId,
+        CancellationToken token
+    )
+    {
+        string response = await CallApiAsync(
+            userSecret,
+            HttpMethod.Get,
+            $"projects/{paratextId}/managing-party/me",
+            null,
+            token
+        );
+        JObject managingParty = JObject.Parse(response);
+        List<string> organizationIds = GetOrganizationIds(managingParty["managingOrgs"]);
+        bool independentTranslatorProject = (bool?)managingParty["independentTranslatorProject"] ?? false;
+        return new ManagingParty(organizationIds, independentTranslatorProject);
+    }
+
+    /// <summary>
+    /// Gets the organizations linked to a project in its Paratext Registry metadata, other than its managing
+    /// organizations: the rights holders, the rights administrator, and the contributing agencies.
+    /// </summary>
+    /// <param name="userSecret">The user secret of a user who can read the project's metadata.</param>
+    /// <param name="paratextId">The Paratext project identifier.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The project's affiliated organizations.</returns>
+    /// <remarks>
+    /// Project administrators fill these fields in themselves, and the rights administrator and contributors are
+    /// optional, so they may be incomplete. This call needs the projects:read scope.
+    /// </remarks>
+    public async Task<ProjectAffiliations> GetProjectAffiliationsAsync(
+        UserSecret userSecret,
+        string paratextId,
+        CancellationToken token
+    )
+    {
+        string response = await CallApiAsync(userSecret, HttpMethod.Get, $"projects/{paratextId}", null, token);
+        JObject metadata = JObject.Parse(response);
+        List<string> rightsHolderIds = GetOrganizationIds(metadata["agencies_rightsHolders"]);
+        string? rightsAdminId = GetOrganizationId(metadata["agencies_rightsAdmin"]);
+        List<ProjectContributor> contributors =
+        [
+            .. (metadata["agencies_contributors"] as JArray ?? new JArray())
+                .Where(contributor => !string.IsNullOrEmpty(GetOrganizationId(contributor)))
+                .Select(contributor => new ProjectContributor
+                {
+                    OrganizationId = GetOrganizationId(contributor)!,
+                    Content = (bool?)contributor["content"] ?? false,
+                    Publication = (bool?)contributor["publication"] ?? false,
+                    Management = (bool?)contributor["management"] ?? false,
+                    QualityAssurance = (bool?)contributor["qa"] ?? false,
+                    Finance = (bool?)contributor["finance"] ?? false,
+                }),
+        ];
+        return new ProjectAffiliations(rightsHolderIds, rightsAdminId, contributors);
+    }
+
+    /// <summary>
+    /// Gets the Registry organization identifiers from a list of organizations, where each organization is either
+    /// an identifier or an object with an "id" field.
+    /// </summary>
+    private static List<string> GetOrganizationIds(JToken? organizations) =>
+        [
+            .. (organizations as JArray ?? new JArray())
+                .Select(GetOrganizationId)
+                .Where(id => !string.IsNullOrEmpty(id))
+                .Cast<string>(),
+        ];
+
+    /// <summary>
+    /// Gets a Registry organization identifier, which is either the value itself or the "id" field of an object.
+    /// </summary>
+    private static string? GetOrganizationId(JToken? organization) =>
+        organization?.Type switch
+        {
+            JTokenType.String => (string?)organization,
+            JTokenType.Object => (string?)organization["id"],
+            _ => null,
+        };
+
+    /// <summary>
     /// Queries the ParatextRegistry for the project and retrieves the users for that project.
     /// </summary>
     /// <param name="userSecret">The user secret.</param>

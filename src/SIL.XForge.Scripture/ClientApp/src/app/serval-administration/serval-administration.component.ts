@@ -3,6 +3,7 @@ import { MatTab, MatTabContent, MatTabGroup } from '@angular/material/tabs';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MobileNotSupportedComponent } from '../shared/mobile-not-supported/mobile-not-supported.component';
 import { DraftJobsComponent } from './draft-jobs.component';
+import { ManagingOrganizationReportComponent } from './managing-organization-report.component';
 import { OnboardingRequestsComponent } from './onboarding-requests/onboarding-requests.component';
 import { ServalBuildsComponent } from './serval-builds.component';
 import { ServalProjectsComponent } from './serval-projects.component';
@@ -30,6 +31,7 @@ export interface ServalAdminParams {
     DraftJobsComponent,
     OnboardingRequestsComponent,
     ServalBuildsComponent,
+    ManagingOrganizationReportComponent,
     MatTabGroup,
     MatTab,
     MatTabContent
@@ -43,7 +45,13 @@ export class ServalAdministrationComponent implements OnInit {
     private readonly router: Router
   ) {}
 
-  private readonly availableTabs = ['projects', 'draft-jobs', 'serval-builds', 'onboarding-requests'];
+  private readonly availableTabs = [
+    'projects',
+    'draft-jobs',
+    'serval-builds',
+    'onboarding-requests',
+    'managing-organizations'
+  ];
 
   ngOnInit(): void {
     this.route.queryParams.subscribe(params => {

@@ -4626,6 +4626,148 @@ public class ParatextServiceTests
     }
 
     [Test]
+    public async Task GetManagingPartyAsync_ReadsManagingOrganizations()
+    {
+        var env = new TestEnvironment();
+        UserSecret userSecret = TestEnvironment.MakeUserSecret(env.User01, env.Username01, env.ParatextUserId01);
+        using HttpResponseMessage response = TestEnvironment.MakeOkHttpResponseMessage(
+            """
+            {
+              "managingOrgs": [{ "id": "org01" }, { "id": "org02" }],
+              "independentTranslatorProject": false
+            }
+            """
+        );
+        env.MockRegistryHttpClient.SendAsync(
+                Arg.Is<HttpRequestMessage>(r =>
+                    r.RequestUri.ToString().EndsWith("projects/paratext01/managing-party/me")
+                ),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(response);
+
+        // SUT
+        ManagingParty managingParty = await env.Service.GetManagingPartyAsync(
+            userSecret,
+            "paratext01",
+            CancellationToken.None
+        );
+
+        Assert.That(managingParty.OrganizationIds, Is.EqualTo(new[] { "org01", "org02" }));
+        Assert.That(managingParty.IndependentTranslatorProject, Is.False);
+    }
+
+    [Test]
+    public async Task GetManagingPartyAsync_IndependentTranslatorProject()
+    {
+        var env = new TestEnvironment();
+        UserSecret userSecret = TestEnvironment.MakeUserSecret(env.User01, env.Username01, env.ParatextUserId01);
+        using HttpResponseMessage response = TestEnvironment.MakeOkHttpResponseMessage(
+            """{ "managingOrgs": [], "independentTranslatorProject": true }"""
+        );
+        env.MakeRegistryClientReturn(response);
+
+        // SUT
+        ManagingParty managingParty = await env.Service.GetManagingPartyAsync(
+            userSecret,
+            "paratext01",
+            CancellationToken.None
+        );
+
+        Assert.That(managingParty.OrganizationIds, Is.Empty);
+        Assert.That(managingParty.IndependentTranslatorProject, Is.True);
+    }
+
+    [Test]
+    public async Task GetManagingPartyAsync_ReadsOrganizationIdsAsStrings()
+    {
+        var env = new TestEnvironment();
+        UserSecret userSecret = TestEnvironment.MakeUserSecret(env.User01, env.Username01, env.ParatextUserId01);
+        using HttpResponseMessage response = TestEnvironment.MakeOkHttpResponseMessage(
+            """{ "managingOrgs": ["org01"], "independentTranslatorProject": false }"""
+        );
+        env.MakeRegistryClientReturn(response);
+
+        // SUT
+        ManagingParty managingParty = await env.Service.GetManagingPartyAsync(
+            userSecret,
+            "paratext01",
+            CancellationToken.None
+        );
+
+        Assert.That(managingParty.OrganizationIds, Is.EqualTo(new[] { "org01" }));
+    }
+
+    [Test]
+    public async Task GetProjectAffiliationsAsync_ReadsAffiliatedOrganizations()
+    {
+        var env = new TestEnvironment();
+        UserSecret userSecret = TestEnvironment.MakeUserSecret(env.User01, env.Username01, env.ParatextUserId01);
+        using HttpResponseMessage response = TestEnvironment.MakeOkHttpResponseMessage(
+            """
+            {
+              "managingOrgs": [{ "id": "org01" }],
+              "agencies_rightsHolders": [{ "id": "org01" }],
+              "agencies_rightsAdmin": { "id": "org02" },
+              "agencies_contributors": [
+                { "id": "org03", "finance": true, "management": true },
+                { "id": "org04", "content": true, "publication": true, "qa": true }
+              ]
+            }
+            """
+        );
+        env.MockRegistryHttpClient.SendAsync(
+                Arg.Is<HttpRequestMessage>(r => r.RequestUri.ToString().EndsWith("projects/paratext01")),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(response);
+
+        // SUT
+        ProjectAffiliations affiliations = await env.Service.GetProjectAffiliationsAsync(
+            userSecret,
+            "paratext01",
+            CancellationToken.None
+        );
+
+        Assert.That(affiliations.RightsHolderIds, Is.EqualTo(new[] { "org01" }));
+        Assert.That(affiliations.RightsAdminId, Is.EqualTo("org02"));
+        Assert.That(affiliations.Contributors, Has.Count.EqualTo(2));
+        ProjectContributor funder = affiliations.Contributors[0];
+        Assert.That(funder.OrganizationId, Is.EqualTo("org03"));
+        Assert.That(funder.Finance, Is.True);
+        Assert.That(funder.Management, Is.True);
+        Assert.That(funder.Content, Is.False);
+        ProjectContributor contentProvider = affiliations.Contributors[1];
+        Assert.That(contentProvider.OrganizationId, Is.EqualTo("org04"));
+        Assert.That(contentProvider.Content, Is.True);
+        Assert.That(contentProvider.Publication, Is.True);
+        Assert.That(contentProvider.QualityAssurance, Is.True);
+        Assert.That(contentProvider.Finance, Is.False);
+    }
+
+    [Test]
+    public async Task GetProjectAffiliationsAsync_OptionalFieldsMissing()
+    {
+        var env = new TestEnvironment();
+        UserSecret userSecret = TestEnvironment.MakeUserSecret(env.User01, env.Username01, env.ParatextUserId01);
+        using HttpResponseMessage response = TestEnvironment.MakeOkHttpResponseMessage(
+            """{ "agencies_rightsHolders": [{ "id": "org01" }] }"""
+        );
+        env.MakeRegistryClientReturn(response);
+
+        // SUT
+        ProjectAffiliations affiliations = await env.Service.GetProjectAffiliationsAsync(
+            userSecret,
+            "paratext01",
+            CancellationToken.None
+        );
+
+        Assert.That(affiliations.RightsHolderIds, Is.EqualTo(new[] { "org01" }));
+        Assert.That(affiliations.RightsAdminId, Is.Null);
+        Assert.That(affiliations.Contributors, Is.Empty);
+    }
+
+    [Test]
     public async Task GetParatextUsersAsync_UsesTheRegistryForRegisteredProjects()
     {
         var env = new TestEnvironment();
