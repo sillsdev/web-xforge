@@ -3,6 +3,7 @@ import { Meta, moduleMetadata } from '@storybook/angular';
 import { SFProjectRole } from 'realtime-server/lib/esm/scriptureforge/models/sf-project-role';
 import { BehaviorSubject, of } from 'rxjs';
 import { instance, mock, when } from 'ts-mockito';
+import { AuthService } from 'xforge-common/auth.service';
 import { OnlineStatusService } from 'xforge-common/online-status.service';
 import { SFUserProjectsService } from 'xforge-common/user-projects.service';
 import {
@@ -20,6 +21,7 @@ import {
   EditorTabAddResourceDialogData
 } from './editor-tab-add-resource-dialog.component';
 
+const mockAuthService = mock(AuthService);
 const mockSFProjectService = mock(SFProjectService);
 const mockParatextService = mock(ParatextService);
 const mockMatDialogRef = mock(MatDialogRef);
@@ -125,6 +127,7 @@ export default meta;
 const dialogStoryConfig: MatDialogStoryConfig = {
   imports: [EditorTabAddResourceDialogComponent],
   providers: [
+    { provide: AuthService, useValue: instance(mockAuthService) },
     { provide: SFProjectService, useValue: instance(mockSFProjectService) },
     { provide: ParatextService, useValue: instance(mockParatextService) },
     { provide: PermissionsService, useValue: instance(mockPermissionsService) },

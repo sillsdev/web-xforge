@@ -7,6 +7,7 @@ import { DBL_RESOURCE_ID_LENGTH, SFProjectProfile } from 'realtime-server/lib/es
 import { createTestProjectProfile } from 'realtime-server/lib/esm/scriptureforge/models/sf-project-test-data';
 import { delay, of } from 'rxjs';
 import { anything, instance, mock, objectContaining, when } from 'ts-mockito';
+import { AuthService } from 'xforge-common/auth.service';
 import { UserDoc } from 'xforge-common/models/user-doc';
 import { NoticeService } from 'xforge-common/notice.service';
 import { OnlineStatusService } from 'xforge-common/online-status.service';
@@ -21,6 +22,7 @@ import { SFProjectService } from '../core/sf-project.service';
 import { MyProjectsComponent } from './my-projects.component';
 
 const mockedActivatedRoute = mock(ActivatedRoute);
+const mockedAuthService = mock(AuthService);
 const mockedUserService = mock(UserService);
 const mockedSFProjectService = mock(SFProjectService);
 const mockedUserProjectsService = mock(SFUserProjectsService);
@@ -190,6 +192,7 @@ const meta: Meta = {
           useValue: instance(mockedSFProjectService)
         },
         { provide: ActivatedRoute, useValue: instance(mockedActivatedRoute) },
+        { provide: AuthService, useValue: instance(mockedAuthService) },
         { provide: UserService, useValue: instance(mockedUserService) },
         { provide: ParatextService, useValue: instance(mockedParatextService) },
         {
