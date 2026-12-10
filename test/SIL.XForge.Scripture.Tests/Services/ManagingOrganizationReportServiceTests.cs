@@ -297,9 +297,7 @@ public class ManagingOrganizationReportServiceTests
         env.SetReportJob(Admin01, BackgroundJobState.Succeeded);
 
         // SUT
-        Assert.Throws<ForbiddenException>(() =>
-            env.Service.GetReportStatus(Admin01, [SystemRole.User], HangfireJobId)
-        );
+        Assert.Throws<ForbiddenException>(() => env.Service.GetReportStatus(Admin01, [SystemRole.User], HangfireJobId));
     }
 
     [Test]
@@ -406,9 +404,21 @@ public class ManagingOrganizationReportServiceTests
             realtimeService.AddRepository("sf_projects", OTType.Json0, projects);
 
             UserSecrets = new MemoryRepository<UserSecret>([
-                new UserSecret { Id = User01, ParatextTokens = new Tokens { RefreshToken = "refresh_token_01" } },
-                new UserSecret { Id = User02, ParatextTokens = new Tokens { RefreshToken = "refresh_token_02" } },
-                new UserSecret { Id = User03, ParatextTokens = new Tokens { RefreshToken = "refresh_token_03" } },
+                new UserSecret
+                {
+                    Id = User01,
+                    ParatextTokens = new Tokens { RefreshToken = "refresh_token_01" },
+                },
+                new UserSecret
+                {
+                    Id = User02,
+                    ParatextTokens = new Tokens { RefreshToken = "refresh_token_02" },
+                },
+                new UserSecret
+                {
+                    Id = User03,
+                    ParatextTokens = new Tokens { RefreshToken = "refresh_token_03" },
+                },
             ]);
 
             Service = new ManagingOrganizationReportService(
