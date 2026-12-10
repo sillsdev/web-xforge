@@ -747,7 +747,7 @@ public class ParatextService : DisposableBase, IParatextService
         string? rightsAdminId = GetOrganizationId(metadata["agencies_rightsAdmin"]);
         List<ProjectContributor> contributors =
         [
-            .. (metadata["agencies_contributors"] as JArray ?? new JArray())
+            .. (metadata["agencies_contributors"] as JArray ?? [])
                 .Where(contributor => !string.IsNullOrEmpty(GetOrganizationId(contributor)))
                 .Select(contributor => new ProjectContributor
                 {
@@ -768,7 +768,7 @@ public class ParatextService : DisposableBase, IParatextService
     /// </summary>
     private static List<string> GetOrganizationIds(JToken? organizations) =>
         [
-            .. (organizations as JArray ?? new JArray())
+            .. (organizations as JArray ?? [])
                 .Select(GetOrganizationId)
                 .Where(id => !string.IsNullOrEmpty(id))
                 .Cast<string>(),

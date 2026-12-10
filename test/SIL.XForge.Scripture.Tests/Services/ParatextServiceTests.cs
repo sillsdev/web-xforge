@@ -4653,7 +4653,7 @@ public class ParatextServiceTests
             CancellationToken.None
         );
 
-        Assert.That(managingParty.OrganizationIds, Is.EqualTo(new[] { "org01", "org02" }));
+        Assert.That(managingParty.OrganizationIds, Is.EqualTo(["org01", "org02"]));
         Assert.That(managingParty.IndependentTranslatorProject, Is.False);
     }
 
@@ -4695,7 +4695,7 @@ public class ParatextServiceTests
             CancellationToken.None
         );
 
-        Assert.That(managingParty.OrganizationIds, Is.EqualTo(new[] { "org01" }));
+        Assert.That(managingParty.OrganizationIds, Is.EqualTo(["org01"]));
     }
 
     [Test]
@@ -4729,7 +4729,7 @@ public class ParatextServiceTests
             CancellationToken.None
         );
 
-        Assert.That(affiliations.RightsHolderIds, Is.EqualTo(new[] { "org01" }));
+        Assert.That(affiliations.RightsHolderIds, Is.EqualTo(["org01"]));
         Assert.That(affiliations.RightsAdminId, Is.EqualTo("org02"));
         Assert.That(affiliations.Contributors, Has.Count.EqualTo(2));
         ProjectContributor funder = affiliations.Contributors[0];
@@ -4762,7 +4762,7 @@ public class ParatextServiceTests
             CancellationToken.None
         );
 
-        Assert.That(affiliations.RightsHolderIds, Is.EqualTo(new[] { "org01" }));
+        Assert.That(affiliations.RightsHolderIds, Is.EqualTo(["org01"]));
         Assert.That(affiliations.RightsAdminId, Is.Null);
         Assert.That(affiliations.Contributors, Is.Empty);
     }
