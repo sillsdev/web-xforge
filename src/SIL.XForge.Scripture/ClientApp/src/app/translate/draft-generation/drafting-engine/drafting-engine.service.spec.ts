@@ -45,16 +45,23 @@ describe('DraftingEngineService', () => {
       expect(env.service.selectedEngineSupportsPerChapterDrafting).toBeFalse();
     });
 
-    it('is false to NMT+LLM', () => {
-      const env = new TestEnvironment({ draftingEngine: DraftingEngine.NmtWithLlmPostProcessing });
+    it('is false for NMT+LLM', () => {
+      const env = new TestEnvironment({
+        availableDraftingEngines: [DraftingEngine.NmtWithLlmPostProcessing],
+        draftingEngine: DraftingEngine.NmtWithLlmPostProcessing
+      });
 
+      expect(env.service.selectedEngine).toBe(DraftingEngine.NmtWithLlmPostProcessing);
       expect(env.service.selectedEngineSupportsPerChapterDrafting).toBeFalse();
     });
 
     it('is true for LLM', () => {
-      const env = new TestEnvironment({ availableDraftingEngines: [DraftingEngine.Llm] });
+      const env = new TestEnvironment({
+        availableDraftingEngines: [DraftingEngine.Llm],
+        draftingEngine: DraftingEngine.Llm
+      });
 
-      expect(env.service.shouldShow(DraftingEngine.Nmt)).toBeTrue();
+      expect(env.service.selectedEngineSupportsPerChapterDrafting).toBeTrue();
     });
   });
 
