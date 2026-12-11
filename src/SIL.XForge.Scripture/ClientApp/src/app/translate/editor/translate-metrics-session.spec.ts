@@ -485,6 +485,7 @@ class TestEnvironment {
     keydownEvent.ctrlKey = false;
     keydownEvent.metaKey = false;
     keydownEvent.initEvent('keydown', true, true);
+    keydownEvent.preventDefault();
     this.target.editor!.root.dispatchEvent(keydownEvent);
 
     tick(timeSpanMs);
@@ -509,6 +510,8 @@ class TestEnvironment {
   sessionDispose(): void {
     this.session.dispose();
     tick();
+    this.sourceFixture.destroy();
+    this.targetFixture.destroy();
   }
 
   private addTextDoc(id: TextDocId): void {
