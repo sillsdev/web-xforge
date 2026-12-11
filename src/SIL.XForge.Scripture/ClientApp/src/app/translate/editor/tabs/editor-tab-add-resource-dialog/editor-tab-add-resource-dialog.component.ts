@@ -1,5 +1,6 @@
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { AsyncPipe } from '@angular/common';
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { Component, DestroyRef, Inject, OnInit } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
@@ -13,6 +14,7 @@ import {
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { TranslocoModule } from '@ngneat/transloco';
 import { map, repeat, take, timer } from 'rxjs';
+import { AuthService } from 'xforge-common/auth.service';
 import { OnlineStatusService } from 'xforge-common/online-status.service';
 import { SFUserProjectsService } from 'xforge-common/user-projects.service';
 import { filterNullish, quietTakeUntilDestroyed } from 'xforge-common/util/rxjs-util';
@@ -55,6 +57,7 @@ export class EditorTabAddResourceDialogComponent implements OnInit {
 
   projectLoadingFailed = false;
   resourceLoadingFailed = false;
+  requestedParatextCredentialUpdate = false;
 
   isLoading = false;
   isSyncActive = false;
@@ -75,6 +78,7 @@ export class EditorTabAddResourceDialogComponent implements OnInit {
 
   constructor(
     private readonly destroyRef: DestroyRef,
+    private readonly authService: AuthService,
     readonly onlineStatus: OnlineStatusService,
     private readonly paratextService: ParatextService,
     private readonly projectService: SFProjectService,
@@ -188,6 +192,7 @@ export class EditorTabAddResourceDialogComponent implements OnInit {
   private async getProjectsAndResources(): Promise<void> {
     this.isLoading = true;
 
+    let paratextTokenExpired = false;
     await Promise.all([
       this.paratextService
         .getProjects()
@@ -195,16 +200,32 @@ export class EditorTabAddResourceDialogComponent implements OnInit {
           this.projectLoadingFailed = false;
           this.projects = this.filterConnectable(projects);
         })
-        .catch(() => (this.projectLoadingFailed = true)),
+        .catch(err => {
+          this.projectLoadingFailed = true;
+          if (err instanceof HttpErrorResponse && err.status === HttpStatusCode.Unauthorized) {
+            paratextTokenExpired = true;
+          }
+        }),
       this.paratextService
         .getResources()
         .then(resources => {
           this.resourceLoadingFailed = false;
           this.resources = resources;
         })
-        .catch(() => (this.resourceLoadingFailed = true))
+        .catch(err => {
+          this.resourceLoadingFailed = true;
+          if (err instanceof HttpErrorResponse && err.status === HttpStatusCode.Unauthorized) {
+            paratextTokenExpired = true;
+          }
+        })
     ]).then(() => {
       this.isLoading = false;
+
+      // We only prompt the user once to refresh their Paratext tokens
+      if (paratextTokenExpired && !this.requestedParatextCredentialUpdate) {
+        this.authService.requestParatextCredentialUpdate();
+        this.requestedParatextCredentialUpdate = true;
+      }
     });
   }
 
