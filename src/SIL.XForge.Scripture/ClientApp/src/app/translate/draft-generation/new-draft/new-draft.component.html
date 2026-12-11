@@ -105,7 +105,9 @@
       }
       @if (booksOfferedForPartialDrafting.length > 0) {
         <h3>{{ t("draft_books.which_chapters") }}</h3>
-        <p>{{ t("draft_books.partial_explanation") }}</p>
+        @if (!draftingEngines.selectedEngineSupportsPerChapterDrafting) {
+          <p>{{ t("draft_books.partial_explanation") }}</p>
+        }
         <div class="partial-book-drafting-table">
           @for (bookId of booksOfferedForPartialDrafting; track bookId) {
             <span class="book-name">{{ i18n.localizeBook(bookId) }}</span>
