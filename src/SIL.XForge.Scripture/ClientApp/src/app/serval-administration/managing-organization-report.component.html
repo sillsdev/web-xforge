@@ -1,0 +1,36 @@
+<p>
+  Looks up the Paratext Registry managing organizations of every Scripture Forge project (except Paratext resources),
+  using the Paratext login of a member of each project. It also lists each project's other affiliated organizations from
+  its Registry metadata: rights holders, rights administrator, and contributors with what each contributes (finance
+  contributors have their own column). These are filled in by project administrators, so they may be incomplete. This
+  goes through every project, so it can take a long time. The spreadsheet has a column showing whether drafting is
+  enabled, and lists organization ids; send them to the Paratext team to get the organization names and top-level
+  organizations.
+</p>
+
+<div class="actions">
+  <button mat-flat-button class="create-report-button" [disabled]="state === 'running'" (click)="createReport()">
+    Create report
+  </button>
+  @if (state === "finished") {
+    <button mat-stroked-button class="download-button" (click)="downloadCsv()">Download CSV again</button>
+  }
+</div>
+
+@switch (state) {
+  @case ("running") {
+    <div class="status running">
+      <mat-spinner diameter="20"></mat-spinner>
+      <span>Creating the report. You can leave this tab open and come back later.</span>
+    </div>
+  }
+  @case ("finished") {
+    <p class="status finished">
+      Found the managing organizations of {{ foundCount }} of {{ rows.length }} projects ({{ organizationCount }}
+      organization ids).
+    </p>
+  }
+  @case ("failed") {
+    <p class="status failed">The report could not be created.</p>
+  }
+}

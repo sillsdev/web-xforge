@@ -27,6 +27,12 @@ public interface IParatextService
     Task<IReadOnlyList<ParatextResource>> GetResourcesAsync(string userId);
     bool IsResource(string? paratextId);
     Task<string> GetResourcePermissionAsync(string paratextId, string sfUserId, CancellationToken token);
+    Task<ManagingParty> GetManagingPartyAsync(UserSecret userSecret, string paratextId, CancellationToken token);
+    Task<ProjectAffiliations> GetProjectAffiliationsAsync(
+        UserSecret userSecret,
+        string paratextId,
+        CancellationToken token
+    );
     Task<IReadOnlyList<ParatextProjectUser>> GetParatextUsersAsync(
         UserSecret userSecret,
         SFProject project,

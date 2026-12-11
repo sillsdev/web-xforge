@@ -1,0 +1,15 @@
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.status.running {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status.failed {
+  color: var(--mat-sys-error);
+}
