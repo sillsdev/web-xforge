@@ -11,6 +11,7 @@ import { createTestProjectProfile } from 'realtime-server/lib/esm/scriptureforge
 import { TextInfo } from 'realtime-server/lib/esm/scriptureforge/models/text-info';
 import {
   DraftConfig,
+  DraftingEngine,
   DraftUsfmConfig,
   ParagraphBreakFormat,
   QuoteFormat,
@@ -237,6 +238,20 @@ describe('DraftUsfmFormatComponent', () => {
     expect(env.quoteFormatWarning).toBeNull();
   }));
 
+  it('should not show quote style for LLM builds', fakeAsync(async () => {
+    const env = new TestEnvironment({ translationEngineType: DraftingEngine.Llm });
+    expect(env.component.showQuoteStyle).toBe(false);
+    expect(await env.component.confirmLeave()).toBe(true);
+    expect(env.quoteStyleCard).toBeNull();
+  }));
+
+  it('should not show quote style for NMT+LLM builds', fakeAsync(async () => {
+    const env = new TestEnvironment({ translationEngineType: DraftingEngine.NmtWithLlmPostProcessing });
+    expect(env.component.showQuoteStyle).toBe(false);
+    expect(await env.component.confirmLeave()).toBe(true);
+    expect(env.quoteStyleCard).toBeNull();
+  }));
+
   it('should show the currently selected format options', fakeAsync(() => {
     const env = new TestEnvironment({
       project: {
@@ -376,6 +391,7 @@ class TestEnvironment {
       canDenormalizeQuotes?: boolean;
       userCanAccessDraftingSource?: boolean;
       bookDraft?: Map<string, DeltaOperation[]>;
+      translationEngineType?: string;
     } = {}
   ) {
     this.realtimeService.addSnapshot<User>(UserDoc.COLLECTION, {
@@ -390,7 +406,7 @@ class TestEnvironment {
     });
     this.onlineStatusService = TestBed.inject(OnlineStatusService) as TestOnlineStatusService;
     when(mockedDraftGenerationService.getLastCompletedBuild(anything())).thenReturn(
-      of(this.getTestBuildDto(args.canDenormalizeQuotes ?? true))
+      of(this.getTestBuildDto(args.canDenormalizeQuotes ?? true, args.translationEngineType))
     );
     when(mockedUserService.getCurrentUser()).thenCall(() =>
       this.realtimeService.subscribe(UserDoc.COLLECTION, this.userId)
@@ -415,6 +431,7 @@ class TestEnvironment {
     this.setupProject(args.project);
     this.fixture = TestBed.createComponent(DraftUsfmFormatComponent);
     this.component = this.fixture.componentInstance;
+    tick();
     const loader = TestbedHarnessEnvironment.loader(this.fixture);
     loader.getAllHarnesses(MatRadioButtonHarness).then(harnesses => (this.harnesses = harnesses));
     tick(EDITOR_READY_TIMEOUT);
@@ -439,6 +456,10 @@ class TestEnvironment {
 
   get quoteFormatWarning(): HTMLElement | null {
     return this.fixture.nativeElement.querySelector('.quote-format-warning');
+  }
+
+  get quoteStyleCard(): HTMLElement | null {
+    return this.fixture.nativeElement.querySelector('[data-test-id="quote-style"]');
   }
 
   get draftTextContainer(): HTMLElement | null {
@@ -529,7 +550,7 @@ class TestEnvironment {
     when(mockedDraftSourcesService.getDraftProjectSources()).thenReturn(of(draftSources));
   }
 
-  private getTestBuildDto(canDenormalizeQuotes: boolean): BuildDto {
+  private getTestBuildDto(canDenormalizeQuotes: boolean, translationEngineType?: string): BuildDto {
     return {
       id: 'build01',
       state: BuildStates.Completed,
@@ -547,7 +568,8 @@ class TestEnvironment {
         translationScriptureRanges: [{ projectId: 'source01', scriptureRange: 'EXO' }],
         trainingScriptureRanges: [{ projectId: 'source01', scriptureRange: 'GEN' }],
         trainingDataFileIds: [] as string[],
-        canDenormalizeQuotes
+        canDenormalizeQuotes,
+        translationEngineType
       }
     };
   }
