@@ -89,6 +89,7 @@ describe('DraftImportWizardComponent', () => {
 
     // Connect to the target project
     env.syncTargetProject();
+    env.clickNextButton(3);
 
     // Step 4
     env.clickNextButton(4);
@@ -110,6 +111,49 @@ describe('DraftImportWizardComponent', () => {
     // Close the dialog and verify it closed
     env.clickNextButton(7, 'done');
     verify(mockMatDialogRef.close(true)).once();
+  }));
+
+  it('returns to project selection when going back after connecting a project', fakeAsync(() => {
+    const env = new TestEnvironment();
+    env.wait();
+
+    env.selectProject('paratext02');
+    env.clickNextButton(1);
+    expect(env.component.needsConnection).toBe(true);
+
+    // Connect to the project
+    env.clickNextButton(2);
+    env.component.isConnecting = false;
+    env.wait();
+    env.isStepVisible(3);
+
+    // Going on from the connected step removes the connection steps, so going back returns to project selection
+    env.clickNextButton(3);
+    expect(env.component.needsConnection).toBe(false);
+    expect(env.component.stepper!.selectedIndex).toBe(1);
+    env.component.stepper!.previous();
+    env.wait();
+    expect(env.component.stepper!.selectedIndex).toBe(0);
+  }));
+
+  it('returns to project selection when going back from the connected step', fakeAsync(() => {
+    const env = new TestEnvironment();
+    env.wait();
+
+    env.selectProject('paratext02');
+    env.clickNextButton(1);
+    env.clickNextButton(2);
+    env.component.isConnecting = false;
+    env.wait();
+    env.isStepVisible(3);
+
+    const backButton: HTMLButtonElement = env.fixture.debugElement.query(
+      By.css('button[data-test-id="step-3-back"]')
+    ).nativeElement;
+    backButton.click();
+    env.wait();
+    expect(env.component.stepper!.selectedIndex).toBe(0);
+    expect(env.component.needsConnection).toBe(false);
   }));
 
   it('applies drafts to projects that are already connected which do not have the books', fakeAsync(() => {
