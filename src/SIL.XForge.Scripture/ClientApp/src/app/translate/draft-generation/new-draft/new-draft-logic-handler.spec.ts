@@ -1058,6 +1058,26 @@ describe('NewDraftLogicHandler', () => {
       expect(env.selectedTargetTrainingScriptureRange).toBe('1JN3-5');
     });
 
+    it('offers partial target training only for books being drafted when the drafting engine supports per-chapter drafting', async () => {
+      const env = new TestEnvironment({
+        ...teamStartingToTranslateGenesis,
+        targetProjectBooksChapters: 'RUT1-4;MAT1-28;MRK1-16;LUK1-24;JHN1-21',
+        draftingEngine: DraftingEngine.Llm
+      });
+      await env.waitForInit();
+
+      env.logicHandler.selectDraftingBooks(['RUT']);
+      env.logicHandler.selectDraftingChapters('RUT', '4');
+
+      env.logicHandler.setInputMode('training_books');
+      env.logicHandler.selectTargetTrainingBooks(['RUT', 'MAT', 'MRK', 'LUK', 'JHN']);
+
+      // RUT is the only book split between drafting and training, so it is the only book whose training chapters the
+      // user chooses. The other books are not being drafted, so they are used for training whole.
+      expect(env.booksOfferedForPartialTargetTraining).toEqual(['RUT']);
+      expect(env.logicHandler.targetTrainingScriptureRangeForBuild()).toBe('RUT1-3;MAT;MRK;LUK;JHN');
+    });
+
     it('offers partial target training for a book that was partially drafted with target chapters remaining', async () => {
       const env = new TestEnvironment(teamStartingToTranslateGenesis);
       await env.waitForInit();
