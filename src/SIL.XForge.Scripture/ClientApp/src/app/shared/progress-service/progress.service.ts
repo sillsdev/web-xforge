@@ -1,119 +1,8 @@
 import { Injectable } from '@angular/core';
 import { Canon } from '@sillsdev/scripture';
+import { sumBy } from 'lodash-es';
 import { NoticeService } from 'xforge-common/notice.service';
 import { SFProjectService } from '../../core/sf-project.service';
-
-/** The expected number of verses per book, calculated from the libpalaso versification files. */
-const verseCounts: Record<string, number> = {
-  GEN: 1533,
-  EXO: 1213,
-  LEV: 859,
-  NUM: 1289,
-  DEU: 959,
-  JOS: 658,
-  JDG: 618,
-  RUT: 85,
-  '1SA': 811,
-  '2SA': 695,
-  '1KI': 817,
-  '2KI': 719,
-  '1CH': 943,
-  '2CH': 822,
-  EZR: 280,
-  NEH: 405,
-  EST: 167,
-  JOB: 1070,
-  PSA: 2527,
-  PRO: 915,
-  ECC: 222,
-  SNG: 117,
-  ISA: 1291,
-  JER: 1364,
-  LAM: 154,
-  EZK: 1273,
-  DAN: 357,
-  HOS: 197,
-  JOL: 73,
-  AMO: 146,
-  OBA: 21,
-  JON: 48,
-  MIC: 105,
-  NAM: 47,
-  HAB: 56,
-  ZEP: 53,
-  HAG: 38,
-  ZEC: 211,
-  MAL: 55,
-  MAT: 1071,
-  MRK: 678,
-  LUK: 1151,
-  JHN: 879,
-  ACT: 1006,
-  ROM: 433,
-  '1CO': 437,
-  '2CO': 256,
-  GAL: 149,
-  EPH: 155,
-  PHP: 104,
-  COL: 95,
-  '1TH': 89,
-  '2TH': 47,
-  '1TI': 113,
-  '2TI': 83,
-  TIT: 46,
-  PHM: 25,
-  HEB: 303,
-  JAS: 108,
-  '1PE': 105,
-  '2PE': 61,
-  '1JN': 105,
-  '2JN': 13,
-  '3JN': 15,
-  JUD: 25,
-  REV: 405,
-  TOB: 248,
-  JDT: 340,
-  ESG: 267,
-  WIS: 435,
-  SIR: 1401,
-  BAR: 141,
-  LJE: 72,
-  S3Y: 67,
-  SUS: 64,
-  BEL: 42,
-  '1MA': 924,
-  '2MA': 555,
-  '3MA': 228,
-  '4MA': 482,
-  '1ES': 434,
-  '2ES': 944,
-  MAN: 15,
-  PS2: 7,
-  ODA: 275,
-  PSS: 293,
-  JSA: 658,
-  JDB: 618,
-  TBS: 248,
-  SST: 64,
-  DNT: 424,
-  BLT: 42,
-  '3ES': 434,
-  EZA: 715,
-  '5EZ': 88,
-  '6EZ': 141,
-  DAG: 424,
-  PS3: 49,
-  '2BA': 613,
-  LBA: 82,
-  JUB: 1217,
-  ENO: 1563,
-  '1MQ': 756,
-  '2MQ': 396,
-  '3MQ': 208,
-  REP: 160,
-  '4BA': 184,
-  LAO: 20
-};
 
 /** The expected number of chapters per book, based primarily on the eng.vrs versification files. */
 export const chapterCounts: Record<string, number> = {
@@ -227,63 +116,144 @@ export const chapterCounts: Record<string, number> = {
   LAO: 1
 };
 
-export interface BookProgress {
+/**
+ * A book's translation progress as the server reports it. {@link BookProgress.fromDto} turns these numbers into the
+ * progress the rest of the app uses.
+ *
+ * The numbers come from two sources that need not agree. `verses` and `blankVerses` are counted from the text, where a
+ * verse range such as "7-9" is one unit. `expectedVerses` comes from the project's versification. So a chapter can
+ * hold more or fewer verse units than the versification expects, and a chapter the project does not have adds to
+ * `expectedVerses` but has no entry in `chapters`. A book the versification does not describe (such as front matter
+ * or a glossary) has no expected count at all.
+ */
+export interface BookProgressDto {
   /** The book identifier (e.g. "GEN", "MAT"). */
   bookId: string;
 
-  /** The total number of verse segments in this book. */
-  verseSegments: number;
+  /**
+   * The total number of verse units in this book. A verse unit corresponds to one verse marker in the text (so a
+   * verse range such as "11-12" is one unit).
+   */
+  verses: number;
 
-  /** The number of blank verse segments in this book. */
-  blankVerseSegments: number;
+  /** The number of verse units in this book with no content in any of their segments. */
+  blankVerses: number;
+
+  /** The chapters the project has. */
+  chapters: ChapterProgressDto[];
+
+  /**
+   * The number of verses the project's versification expects in the whole book, including chapters the project does
+   * not have, or `null` for a book the versification does not describe (a non-canonical book such as front matter or a
+   * glossary).
+   */
+  expectedVerses: number | null;
 }
 
-/** A book's translation-progress counts broken down per chapter, for features that need chapter-level detail. */
-export interface BookProgressWithChapterProgress extends BookProgress {
-  chapters: {
-    chapterNumber: number;
-    verseSegments: number;
-    blankVerseSegments: number;
-  }[];
+/** A chapter's translation progress as the server reports it, in the same verse units as {@link BookProgressDto}. */
+export interface ChapterProgressDto {
+  chapterNumber: number;
+  verses: number;
+  blankVerses: number;
+  /**
+   * The number of verses the project's versification expects in this chapter, or `null` if the versification has no
+   * such chapter. That is always the case in a book the versification does not describe (see
+   * {@link BookProgressDto.expectedVerses}).
+   */
+  expectedVerses: number | null;
 }
 
-export class ProjectProgress {
-  verseSegments = this.books.reduce((acc, book) => acc + book.verseSegments, 0);
-  blankVerseSegments = this.books.reduce((acc, book) => acc + book.blankVerseSegments, 0);
-  translatedVerseSegments = this.verseSegments - this.blankVerseSegments;
-  ratio = this.verseSegments === 0 ? 0 : this.translatedVerseSegments / this.verseSegments;
+/**
+ * How much of a chapter, a book or a whole project is translated, counted in verses. Verses are counted by their
+ * markers in the text, so a verse range such as "7-9" counts as one verse.
+ */
+abstract class VerseProgress {
+  readonly untranslatedVerses: number;
+  /** The translated fraction, from 0 to 1. Zero when there are no verses to translate. */
+  readonly ratio: number;
 
-  constructor(readonly books: BookProgress[]) {}
+  constructor(
+    readonly translatedVerses: number,
+    /** The number of verses there are to translate. */
+    readonly totalVerses: number
+  ) {
+    this.untranslatedVerses = totalVerses - translatedVerses;
+    this.ratio = totalVerses === 0 ? 0 : translatedVerses / totalVerses;
+  }
 }
 
-/** Project-wide translation progress whose per-book data carries chapter-level detail (see {@link BookProgressWithChapterProgress}). */
-export class ProjectProgressWithChapterProgress extends ProjectProgress {
-  constructor(readonly books: BookProgressWithChapterProgress[]) {
-    super(books);
+/** The progress of one chapter that the project has. */
+export class ChapterProgress extends VerseProgress {
+  constructor(
+    readonly chapterNumber: number,
+    translatedVerses: number,
+    totalVerses: number
+  ) {
+    super(translatedVerses, totalVerses);
+  }
+
+  static fromDto(chapter: ChapterProgressDto): ChapterProgress {
+    // A chapter that has verses is measured by them, not by the versification's count, which would make a chapter
+    // written with verse ranges look incomplete forever. A chapter with no verses yet is measured by the number the
+    // versification expects, which is none if the versification has no such chapter.
+    const totalVerses: number = chapter.verses > 0 ? chapter.verses : (chapter.expectedVerses ?? 0);
+    return new ChapterProgress(chapter.chapterNumber, chapter.verses - chapter.blankVerses, totalVerses);
   }
 }
 
 /**
- * Given a BookProgress object that indicates the total number of verse segments and number of blank verse segments,
- * determines what the actual likely progress ratio is, based on the number of verses in the book.
- *
- * For most books, this will be the same as the ratio of translated segments to total segments, but if a book has very
- * few segments but many expected verses (total segments < 10% of expected verses), it's unlikely the book actually
- * combines verses so much that it's produced this ratio, and more likely the book is just missing most verses. In this
- * case the function will return the ratio of translated segments to expected verses, which will provide a very rough
- * approximation (since it assumes a 1:1 ratio of segments to verses).
+ * The progress of one book in the project. It is the sum of the book's chapters, including the chapters the project
+ * does not have yet, which count as untranslated. So a book with only a few complete chapters reports low progress
+ * instead of 100%.
  */
-export function estimatedActualBookProgress(bookProgress: BookProgress): number {
-  const MAX_PLAUSIBLE_AVERAGE_VERSES_PER_SEGMENT = 10;
-  const translatedSegments = bookProgress.verseSegments - bookProgress.blankVerseSegments;
-  const expectedNumberOfVerses = verseCounts[bookProgress.bookId] ?? 0;
-  if (
-    expectedNumberOfVerses !== 0 &&
-    bookProgress.verseSegments * MAX_PLAUSIBLE_AVERAGE_VERSES_PER_SEGMENT < expectedNumberOfVerses
+export class BookProgress extends VerseProgress {
+  /**
+   * @param chapters The chapters the project has.
+   * @param versesInMissingChapters The number of verses expected in the chapters the project does not have yet. They
+   * are counted in the book's total but not listed in `chapters`.
+   */
+  constructor(
+    readonly bookId: string,
+    readonly chapters: ChapterProgress[],
+    versesInMissingChapters: number = 0
   ) {
-    return translatedSegments / expectedNumberOfVerses;
-  } else {
-    return bookProgress.verseSegments === 0 ? 0 : translatedSegments / bookProgress.verseSegments;
+    super(
+      sumBy(chapters, chapter => chapter.translatedVerses),
+      sumBy(chapters, chapter => chapter.totalVerses) + versesInMissingChapters
+    );
+  }
+
+  static fromDto(book: BookProgressDto): BookProgress {
+    // The server does not list the chapters the project lacks. Their size is what is left of the versification's count
+    // for the whole book after taking away the chapters the project has. A chapter the versification does not have was
+    // never part of that count, so it takes nothing away. A book the versification does not describe has no such
+    // count, and is measured by the chapters it has.
+    const versesInMissingChapters: number =
+      book.expectedVerses == null
+        ? 0
+        : book.expectedVerses - sumBy(book.chapters, chapter => chapter.expectedVerses ?? 0);
+    return new BookProgress(
+      book.bookId,
+      book.chapters.map(chapter => ChapterProgress.fromDto(chapter)),
+      versesInMissingChapters
+    );
+  }
+}
+
+/**
+ * The progress of a whole project, which is the sum of its books. Only books the project has are included, so this is
+ * progress through those books, not through the whole Bible.
+ */
+export class ProjectProgress extends VerseProgress {
+  constructor(readonly books: BookProgress[]) {
+    super(
+      sumBy(books, book => book.translatedVerses),
+      sumBy(books, book => book.totalVerses)
+    );
+  }
+
+  static fromDto(books: BookProgressDto[]): ProjectProgress {
+    return new ProjectProgress(books.map(book => BookProgress.fromDto(book)));
   }
 }
 
@@ -293,27 +263,25 @@ export function expectedBookChapters(bookId: string): number {
 }
 
 /**
- * Minimum number of translated (non-blank) verse segments a book must have before it can be auto-selected as training
+ * Minimum number of translated (non-blank) verse units a book must have before it can be auto-selected as training
  * data on a project's first draft. See {@link bookAppearsCompleteForTrainingAutoSelection}.
  */
-const MIN_TRANSLATED_SEGMENTS_TO_AUTO_SELECT_BOOK = 10;
+const MIN_TRANSLATED_VERSES_TO_AUTO_SELECT_BOOK = 10;
 
 /**
  * Whether a book appears complete enough to be auto-selected as training data on a project's first draft (i.e. when the
  * project has no previously saved training selection). The criteria are:
- *   1. more than {@link MIN_TRANSLATED_SEGMENTS_TO_AUTO_SELECT_BOOK} translated (non-blank) verse segments, and
- *   2. at least 99% of the book translated, or no more than 3 blank verse segments.
+ *   1. more than {@link MIN_TRANSLATED_VERSES_TO_AUTO_SELECT_BOOK} translated (non-blank) verse units, and
+ *   2. at least 99% of the book translated.
+ * Verses expected in chapters that are missing from the project or have no verses yet count as untranslated (see
+ * {@link BookProgress}).
  *
- * Auto-selection is intentionally high-conviction: the selection is persisted and reused for later builds, so a wrong
- * pick would silently degrade future drafts. This favors only books that look essentially fully translated. Shared by
- * the legacy draft-generation stepper and the new draft wizard so both flows stay in lockstep.
+ * Auto-selection is deliberately limited to books we can be highly confident are ready for use as training data because
+ * selection is persisted and reused for later builds, so a wrong pick the user doesn't notice would impact future
+ * drafts.
  */
 export function bookAppearsCompleteForTrainingAutoSelection(bookProgress: BookProgress): boolean {
-  const translatedSegments = bookProgress.verseSegments - bookProgress.blankVerseSegments;
-  return (
-    translatedSegments > MIN_TRANSLATED_SEGMENTS_TO_AUTO_SELECT_BOOK &&
-    (bookProgress.blankVerseSegments / bookProgress.verseSegments <= 0.01 || bookProgress.blankVerseSegments <= 3)
-  );
+  return bookProgress.translatedVerses > MIN_TRANSLATED_VERSES_TO_AUTO_SELECT_BOOK && bookProgress.ratio >= 0.99;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -327,14 +295,14 @@ export class ProgressService {
   // when it was fetched/started, so data from before the latest sync can be recognized as stale regardless of age.
   private projectProgressCache = new Map<
     string,
-    { timestampMs: number; lastSyncDateString: string | undefined; progress: ProjectProgressWithChapterProgress }
+    { timestampMs: number; lastSyncDateString: string | undefined; progress: ProjectProgress }
   >();
   private requestCache = new Map<
     string,
     {
       startedAtMs: number;
       lastSyncDateString: string | undefined;
-      promise: Promise<ProjectProgressWithChapterProgress>;
+      promise: Promise<ProjectProgress>;
     }
   >();
 
@@ -346,10 +314,7 @@ export class ProgressService {
    * window exists for what a last-sync date string can't see: progress drift from live editing in Scripture Forge
    * itself.
    */
-  async getProgressWithChapterProgress(
-    projectId: string,
-    options: { maxStalenessMs: number }
-  ): Promise<ProjectProgressWithChapterProgress> {
+  async getProgress(projectId: string, options: { maxStalenessMs: number }): Promise<ProjectProgress> {
     const projectDoc = await this.projectService.getProfile(projectId);
     const lastSyncDateString: string | undefined = projectDoc.data?.sync?.dateLastSuccessfulSync;
     // Compared for equality, not parsed and compared chronologically: dateLastSuccessfulSync is set by the server,
@@ -376,7 +341,7 @@ export class ProgressService {
         const sortedBookProgress = bookProgressList.sort(
           (a, b) => Canon.bookIdToNumber(a.bookId) - Canon.bookIdToNumber(b.bookId)
         );
-        const progress = new ProjectProgressWithChapterProgress(sortedBookProgress);
+        const progress = ProjectProgress.fromDto(sortedBookProgress);
         // A slower request that began earlier must not clobber fresher data already written by a later request.
         const cacheEntry = this.projectProgressCache.get(projectId);
         if (cacheEntry == null || cacheEntry.timestampMs <= requestTimestamp) {
@@ -396,9 +361,5 @@ export class ProgressService {
       });
     this.requestCache.set(projectId, { startedAtMs: requestTimestamp, lastSyncDateString, promise: requestPromise });
     return requestPromise;
-  }
-
-  async getProgress(projectId: string, options: { maxStalenessMs: number }): Promise<ProjectProgress> {
-    return await this.getProgressWithChapterProgress(projectId, options);
   }
 }
