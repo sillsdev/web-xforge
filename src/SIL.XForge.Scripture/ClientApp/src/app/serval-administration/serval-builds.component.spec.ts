@@ -1758,6 +1758,21 @@ describe('ServalBuildsComponent', () => {
       // Duration should be based on SF timestamps: 2 hours = 120 minutes
       expect(result[0].durationMinutes).toBe('120');
     });
+
+    it('should include the target language code', () => {
+      const env = new TestEnvironment();
+      const rowWithLanguage: ServalBuildRow = env.createRow({ sourceLanguageTag: 'en', targetLanguageTag: 'abc' });
+      const rowWithoutLanguage: ServalBuildRow = env.createRow({});
+
+      // SUT
+      const result: SpreadsheetRow[] = ServalBuildsComponent['createSpreadsheetRows']([
+        rowWithLanguage,
+        rowWithoutLanguage
+      ]);
+
+      expect(result[0].targetLanguageCode).toBe('abc');
+      expect(result[1].targetLanguageCode).toBeUndefined();
+    });
   });
 
   describe('formatProjectBooks', () => {

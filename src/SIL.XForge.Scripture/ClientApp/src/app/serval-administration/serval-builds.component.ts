@@ -1072,6 +1072,7 @@ export class ServalBuildsComponent extends DataLoadingComponent implements OnIni
         status: ServalBuildsComponent.formatStatusLabel(row.report.status),
         sfProjectId: row.report.project?.sfProjectId ?? '',
         projectName: row.projectNameDisplay,
+        targetLanguageCode: row.report.build?.executionData?.targetLanguageTag,
         sfUserId: row.report.requesterSFUserId,
         trainingBooks: trainingBooksList,
         translationBooks: translationBooksList
