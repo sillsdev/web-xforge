@@ -203,7 +203,7 @@ export class TextViewModel implements OnDestroy, LynxTextModelConverter {
     editor.history.clear();
 
     if (subscribeToUpdates) {
-      this.changesSub = this.textDoc.remoteChanges$.subscribe(ops => {
+      this.changesSub = this.textDoc.remoteOps$.subscribe(ops => {
         const deltaWithEmbeds: Delta = this.addEmbeddedElementsToDelta(ops as Delta);
         editor.updateContents(deltaWithEmbeds, 'api');
       });

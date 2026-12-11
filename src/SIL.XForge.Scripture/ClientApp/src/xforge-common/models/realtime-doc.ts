@@ -1,4 +1,4 @@
-import { merge, Observable, Subject, Subscription } from 'rxjs';
+import { map, merge, Observable, Subject, Subscription } from 'rxjs';
 import { Presence } from 'sharedb/lib/sharedb';
 import { RealtimeService } from 'xforge-common/realtime.service';
 import { PresenceData } from '../../app/shared/text/text.component';
@@ -82,7 +82,7 @@ export abstract class RealtimeDoc<T = any, Ops = any, P = any> {
     return this.adapter.docPresence;
   }
 
-  /** Fires when underlying data is recreated. */
+  /** Fires when the underlying data is created or recreated, which happens without an op. */
   get create$(): Observable<void> {
     return this.adapter.create$;
   }
@@ -92,15 +92,38 @@ export abstract class RealtimeDoc<T = any, Ops = any, P = any> {
   }
 
   /**
-   * Returns an observable that emits whenever any remote changes occur.
-   *
-   * @returns {Observable<Ops>} The remote changes observable.
+   * Fires when the data changes other than by an op from this client: when an op from another client is applied, and
+   * when the data is created or recreated (see `create$`). (This includes the data being created by this client,
+   * since `create$` does not say which client created the data. Ops from this client do not make it fire.) It emits no
+   * value, so a subscriber reads `data` to see the data as changed. To receive the ops themselves, use `remoteOps$`.
    */
-  get remoteChanges$(): Observable<Ops> {
+  get remoteChanges$(): Observable<void> {
+    return merge(this.adapter.remoteChanges$, this.adapter.create$).pipe(map(() => undefined));
+  }
+
+  /**
+   * Fires when any op is applied (from this client or another), and when the data is created or recreated (see
+   * `create$`). It emits no value, so a subscriber reads `data` to see the data as changed. (It does not fire when
+   * the doc is deleted, which `delete$` reports, or when the doc's data is first loaded.) To receive the ops
+   * themselves, use `ops$`.
+   */
+  get changes$(): Observable<void> {
+    return merge(this.adapter.changes$, this.adapter.create$).pipe(map(() => undefined));
+  }
+
+  /**
+   * Emits each op from another client as it is applied. Does not emit when the data is created or recreated (see
+   * `create$`), so a consumer that keeps state derived from the ops must also handle `create$`.
+   */
+  get remoteOps$(): Observable<Ops> {
     return this.adapter.remoteChanges$;
   }
 
-  get changes$(): Observable<Ops> {
+  /**
+   * Emits each op (from this client or another) as it is applied. Does not emit when the data is created or
+   * recreated (see `create$`), so a consumer that keeps state derived from the ops must also handle `create$`.
+   */
+  get ops$(): Observable<Ops> {
     return this.adapter.changes$;
   }
 

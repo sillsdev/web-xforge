@@ -195,6 +195,16 @@ export class MemoryRealtimeDocAdapter implements RealtimeDocAdapter {
     this.create$.next();
   }
 
+  /**
+   * Recreates the doc's data, as when the data is created by another client: sets the data, moves the version on, and
+   * emits create$, without an op.
+   */
+  recreate(data: any): void {
+    this.data = data;
+    this.version++;
+    this.emitCreate();
+  }
+
   emitDelete(): void {
     this.delete$.next();
   }

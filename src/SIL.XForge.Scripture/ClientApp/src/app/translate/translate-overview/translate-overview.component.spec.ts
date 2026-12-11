@@ -2,6 +2,7 @@ import { DebugElement } from '@angular/core';
 import { ComponentFixture, discardPeriodicTasks, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Params } from '@angular/router';
+import { cloneDeep } from 'lodash-es';
 import { User } from 'realtime-server/lib/esm/common/models/user';
 import { createTestUser } from 'realtime-server/lib/esm/common/models/user-test-data';
 import { SFProjectProfile } from 'realtime-server/lib/esm/scriptureforge/models/sf-project';
@@ -11,6 +12,7 @@ import { of } from 'rxjs';
 import { anything, mock, when } from 'ts-mockito';
 import { AuthService } from 'xforge-common/auth.service';
 import { L10nPercentPipe } from 'xforge-common/l10n-percent.pipe';
+import { MemoryRealtimeDocAdapter } from 'xforge-common/memory-realtime-remote-store';
 import { UserDoc } from 'xforge-common/models/user-doc';
 import { NoticeService } from 'xforge-common/notice.service';
 import { OnlineStatusService } from 'xforge-common/online-status.service';
@@ -74,6 +76,22 @@ describe('TranslateOverviewComponent', () => {
     env.expectContainsTextProgress(2, 'Luke', '10 of 20 segments');
     env.expectContainsTextProgress(3, 'John', '10 of 20 segments');
 
+    discardPeriodicTasks();
+  }));
+
+  it('should refresh progress when the project data is recreated', fakeAsync(() => {
+    const env = new TestEnvironment();
+    env.wait();
+    env.expectContainsTextProgress(0, 'Matthew', '10 of 20 segments');
+    when(mockedProgressService.getProgress(anything(), anything())).thenResolve(
+      new ProjectProgress([{ bookId: 'MAT', verseSegments: 20, blankVerseSegments: 5 }])
+    );
+
+    // SUT
+    env.recreateProject();
+    env.waitForProjectDocChanges();
+
+    env.expectContainsTextProgress(0, 'Matthew', '15 of 20 segments');
     discardPeriodicTasks();
   }));
 });
@@ -145,6 +163,15 @@ class TestEnvironment {
   waitForProjectDocChanges(): void {
     tick(1000);
     this.wait();
+  }
+
+  /**
+   * Simulates the project's data being recreated (as reported by create$): the data changes without a remote op.
+   */
+  recreateProject(): void {
+    const projectDoc: SFProjectProfileDoc = this.realtimeService.get(SFProjectProfileDoc.COLLECTION, 'project01');
+    const adapter = projectDoc.adapter as MemoryRealtimeDocAdapter;
+    adapter.recreate(cloneDeep(adapter.data));
   }
 
   expectContainsTextProgress(index: number, primary: string, secondary: string): void {

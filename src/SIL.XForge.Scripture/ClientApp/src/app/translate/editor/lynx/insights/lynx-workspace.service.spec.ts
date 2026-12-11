@@ -4,15 +4,18 @@ import { BrowserModule } from '@angular/platform-browser';
 import { DiagnosticsChanged, DiagnosticSeverity, DocumentManager, Position, Workspace } from '@sillsdev/lynx';
 import { ScriptureDeltaDocument } from '@sillsdev/lynx-delta';
 import { Canon } from '@sillsdev/scripture';
+import { cloneDeep } from 'lodash-es';
 import Delta, { Op } from 'quill-delta';
 import { LynxConfig } from 'realtime-server/lib/esm/scriptureforge/models/lynx-config';
 import { createTestProjectProfile } from 'realtime-server/lib/esm/scriptureforge/models/sf-project-test-data';
 import { BehaviorSubject, Subject, Subscription } from 'rxjs';
-import { anything, instance, mock, resetCalls, verify, when } from 'ts-mockito';
+import { anything, capture, instance, mock, resetCalls, verify, when } from 'ts-mockito';
 import { ActivatedBookChapterService, RouteBookChapter } from 'xforge-common/activated-book-chapter.service';
 import { ActivatedProjectService } from 'xforge-common/activated-project.service';
 import { I18nService } from 'xforge-common/i18n.service';
+import { MemoryRealtimeDocAdapter } from 'xforge-common/memory-realtime-remote-store';
 import { Locale } from 'xforge-common/models/i18n-locale';
+import { RealtimeDoc } from 'xforge-common/models/realtime-doc';
 import { RealtimeService } from 'xforge-common/realtime.service';
 import { provideTestRealtime } from 'xforge-common/test-realtime-providers';
 import { TestRealtimeService } from 'xforge-common/test-realtime.service';
@@ -265,6 +268,32 @@ describe('LynxWorkspaceService', () => {
       tick();
     }
 
+    /** Opens the text doc of the test chapter with Lynx enabled, so Lynx follows its changes. Returns the text doc. */
+    openTextDocWithLynx(): TextDoc {
+      const projectDoc: SFProjectProfileDoc = this.createMockProjectDoc(PROJECT_ID, {
+        autoCorrectionsEnabled: true,
+        assessmentsEnabled: true,
+        punctuationCheckerEnabled: true,
+        allowedCharacterCheckerEnabled: false
+      });
+      this.projectDocTestSubject$.next(projectDoc);
+      when(mockActivatedProjectService.projectDoc).thenReturn(projectDoc);
+      when(mockActivatedProjectService.projectId).thenReturn(PROJECT_ID);
+      when(mockDocumentManager.fireChanged(anything(), anything())).thenResolve();
+      this.triggerBookChapterChange(CHAPTER_NUM);
+      verify(mockDocumentManager.fireOpened(anything(), anything())).once();
+      const textDocId = new TextDocId(PROJECT_ID, BOOK_NUM, CHAPTER_NUM);
+      return this.realtimeService.get<TextDoc>(TextDoc.COLLECTION, textDocId.toString());
+    }
+
+    /**
+     * Simulates the doc's data being recreated (as reported by create$): the data changes without an op.
+     */
+    recreateDocData(doc: RealtimeDoc, data: unknown): void {
+      (doc.adapter as MemoryRealtimeDocAdapter).recreate(data);
+      tick();
+    }
+
     triggerProjectChange(id: string, lynxConfig?: LynxConfig): void {
       this.projectDocTestSubject$.next(this.createMockProjectDoc(id, lynxConfig));
       tick();
@@ -436,6 +465,24 @@ describe('LynxWorkspaceService', () => {
       env.triggerProjectChange('new-project');
 
       expect(env.service.currentInsights.length).toBe(0);
+    }));
+
+    it('should fire created for a chapter added when the project data is recreated', fakeAsync(() => {
+      const env = new TestEnvironment();
+      const projectDoc: SFProjectProfileDoc = env.createMockProjectDoc(PROJECT_ID);
+      env.service['projectId'] = 'different-project-id';
+      env.projectDocTestSubject$.next(projectDoc);
+      tick();
+      resetCalls(mockDocumentManager);
+      const newChapterNum: number = CHAPTER_NUM + 2;
+      const data = cloneDeep(projectDoc.data!);
+      data.texts[0].chapters.push({ number: newChapterNum, isValid: true, lastVerse: 25, permissions: {} });
+
+      // SUT
+      env.recreateDocData(projectDoc, data);
+
+      verify(mockDocumentManager.fireCreated(new TextDocId(PROJECT_ID, BOOK_NUM, newChapterNum).toString())).once();
+      verify(mockDocumentManager.fireDeleted(anything())).never();
     }));
   });
 
@@ -621,6 +668,52 @@ describe('LynxWorkspaceService', () => {
       env.triggerBookChapterChange(CHAPTER_NUM);
 
       verify(mockDocumentManager.fireOpened(anything(), anything())).once();
+    }));
+
+    it('should give the open document the text doc data as it is when the data is recreated', fakeAsync(() => {
+      const env = new TestEnvironment();
+      const textDoc: TextDoc = env.openTextDocWithLynx();
+      const textDocId: string = textDoc.id;
+      resetCalls(mockDocumentManager);
+
+      // SUT
+      env.recreateDocData(textDoc, new Delta().insert('Replaced content.'));
+
+      // The document manager is given the recreated data itself, and so replaces its copy of the document with that
+      // data. It is not given changes as ops, which it would apply to its old copy. And it is not told to reload the
+      // document: a reload reads the text doc's data later, when the data could already include ops applied after the
+      // recreation, and the document manager would then apply those ops a second time.
+      verify(mockDocumentManager.fireOpened(textDocId, anything())).once();
+      const [, data] = capture(mockDocumentManager.fireOpened).last();
+      expect(data?.content).toEqual(new Delta().insert('Replaced content.'));
+      verify(mockDocumentManager.fireChanged(anything(), anything())).never();
+    }));
+
+    it('should hand an op to the document manager only after it has finished taking recreated data', fakeAsync(() => {
+      const env = new TestEnvironment();
+      const textDoc: TextDoc = env.openTextDocWithLynx();
+      const textDocId: string = textDoc.id;
+      resetCalls(mockDocumentManager);
+      // The document manager does not finish taking the recreated data until the test calls finishOpening.
+      let finishOpening: () => void = () => {};
+      when(mockDocumentManager.fireOpened(anything(), anything())).thenReturn(
+        new Promise<void>(resolve => (finishOpening = resolve))
+      );
+      env.recreateDocData(textDoc, new Delta().insert('Replaced content.'));
+      verify(mockDocumentManager.fireOpened(textDocId, anything())).once();
+
+      // SUT
+      // An op is applied while the document manager is still taking the recreated data.
+      (textDoc.adapter as MemoryRealtimeDocAdapter).emitChange({ ops: [{ insert: 'New ' }] });
+      tick();
+      verify(mockDocumentManager.fireChanged(anything(), anything())).never();
+      finishOpening();
+      tick();
+
+      // The op is handed on once the document manager has the recreated data.
+      verify(mockDocumentManager.fireChanged(textDocId, anything())).once();
+      const [, changes] = capture(mockDocumentManager.fireChanged).last();
+      expect(changes?.contentChanges).toEqual([{ insert: 'New ' }]);
     }));
 
     it('should update textDocId when chapter changes', fakeAsync(() => {
