@@ -148,6 +148,7 @@
     "formatting_options": "Options de formatage",
     "back_translation_requirement": "Les ébauches de rétro-traducteur ne peuvent être générés que dans les quelque 200 [link:supportedLanguagesUrl]langues prises en charge[/link].",
     "cancel_generation_button": "Annuler",
+    "choose_translation_engine": "Méthode de traduction",
     "configure_sources": "Configurer les sources",
     "criteria_project_language_not_in_nllb_with_language": "La langue de votre projet [em]\"{{ targetLanguageDisplayName }}\"[/em] n'est pas une langue prise en charge.",
     "dialog_confirm_draft_cancellation_message": "L'annulation réinitialisera l'état d'avancement de cette demande de l'ébauche. Toute ébauche précédemment générée sera toujours accessible.",
@@ -234,6 +235,12 @@
     "training_files": "Livres de formation",
     "fix_chapter_errors": "Veuillez corriger les erreurs concernant la plage de chapitres indiquées ci-dessus avant de continuer.",
     "no_drafting_books_selected": "Sélectionnez au moins un livre a ébauché avant de continuer.",
+    "engine": {
+      "heading": "Méthode de traduction",
+      "change": "Choisissez une méthode différente",
+      "multiple_books_unsupported": "Ce projet utilise [b]{{ engine }}[/b], qui ne peut pas ébaucher plus d'un livre à la fois. Sélectionnez un seul livre, ou [link:engineUrl]choisissez un autre moteur de traduction[/link].",
+      "third_party_reminder": "Le contenu de votre projet et des textes de source et de référence que vous avez sélectionnés, sera envoyé à un fournisseur LLM tiers pour générer ce brouillon. Si vous ne voulez pas que votre ébauche soit générée par un LLM, vous pouvez modifier votre méthode de traduction dans le menu de configuration."
+    },
     "no_training_books_selected": "Sélectionnez les livres de formation de votre projet et au moins un projet source avant de continuer.",
     "no_training_pair_selected": "Certains des livres que vous avez choisis pour votre formation ne sont pas associés à un livre de référence. Veuillez sélectionner un livre de référence correspondant pour chacun d'entre eux.",
     "reference_books": "Livres de référence",
@@ -318,11 +325,11 @@
     "finished_at": "Terminé {{ finishedAtTime }}",
     "formatting_options": "Options de formatage",
     "formatting": "Mise en forme",
-    "hide_model_training_configuration": "Masquer la configuration de l'apprentissage du modèle",
+    "hide_draft_settings": "Masquer les paramètres utilisés pour cette ébauche",
     "requested_at": "Demandé {{ requestedAtTime }}.",
     "requested_by": "Demandé par {{ requestedByUserName }} à {{ requestedAtTime }}.",
     "select_formatting_options": "L'ébauche a été créée. Choisissez les options de formatage pour continuer.",
-    "show_model_training_configuration": "Afficher la configuration de l'entraînement au modèle",
+    "show_draft_settings": "Afficher les paramètres utilisés pour cette ébauche",
     "training_books": "Livres de formation",
     "training_data_files_used": "Les fichiers de données suivants ont été utilisés pour former le modèle.",
     "training_data_not_configured": "Aucune donnée de formation n'a été configurée sur ce projet.",
@@ -490,6 +497,28 @@
     "text_has_been_deleted": "Le livre a été supprimé ou n'est plus accessible.",
     "to_report_issue_email": "Pour signaler un problème, envoyez un e-mail à {{ issueEmailLink }}.",
     "your_comment": "Votre commentaire"
+  },
+  "draft_engine_selection": {
+    "title": "Méthode de traduction",
+    "description": "Choisissez la méthode de traduction qui génère des ébauches pour ce projet.",
+    "one_book_at_a_time": "Ébauche un maximum d'un livre à la fois.",
+    "third_party_reminder": "[b]Cette option utilise un service d'IA tiers.[/b] Le texte de votre projet et les textes de référence que vous sélectionnerez seront envoyés à un fournisseur tiers de modèles de langage LLM afin de générer l'ébauche. Ce fournisseur s'est engagé à ne pas les utiliser pour entraîner ses modèles et à les supprimer après une courte période de conservation à des fins de contrôle de sécurité. Aucune information à caractère personnel (PII) ne sera transmise au prestataire. N’utilisez cette option que si l’organisme gestionnaire de votre projet l’a approuvée.",
+    "offline": "Connectez-vous à internet pour changer le moteur de traduction.",
+    "cancel": "Annuler",
+    "save": "Envoyer la réponse"
+  },
+  "drafting_engine": {
+    "name_nllb": "Génération une ébauche",
+    "name_nllb_llm": "Génération d'ébauches de base avec cohérence des passages",
+    "name_llm": "Génération de projets « Frontier »",
+    "description_nllb": "Scripture Forge forme un modèle de traduction sur vos exemples et l'utilise pour ébaucher.",
+    "description_nllb_llm": "Scripture Forge forme un modèle de traduction sur vos exemples et l'utilise pour ébaucher. Un LLM (grand modèle de langue) ajuste ensuite l'ébauche pour rendre les termes clés plus cohérents.",
+    "description_llm": "Un LLM (modèle linguistique de grande envergure) ébauche directement en s'appuyant sur vos exemples.",
+    "duration_nllb_llm": "La génération d'une ébauche prend généralement au moins {{ count }} heures, auxquelles s'ajoute le temps nécessaire au LLM pour l'affiner.",
+    "duration_llm": "Générer un brouillon avec la génération de brouillon Frontier est généralement plus rapide qu'avec la génération d'ébauche Core.",
+    "generated_with": "Généré avec : {{ engine }}",
+    "uses_third_party": "Utilise un fournisseur LLM tiers. Le texte de votre projet, et de ses projets de source et de référence, est envoyé à ce fournisseur pour générer des ébauches.",
+    "translation_engine": "Méthode de traduction : {{ engine }}"
   },
   "editor_draft_tab": {
     "apply_to_project": "Ajouter au Projet",
