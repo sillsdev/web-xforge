@@ -63,6 +63,19 @@ declare module 'sharedb/lib/client' {
     getPresence(channel: string): Presence;
     getDocPresence(collection: string, id: string): Presence;
     close(): void;
+    /**
+     * Holds back the fetch, subscribe and unsubscribe requests of docs until endBulk, which sends each kind of request
+     * for a collection as one bulk request (or as a single request when only one doc is in it).
+     */
+    startBulk(): void;
+    endBulk(): void;
+
+    /**
+     * 'receive' is emitted with each message from the server just before the connection handles it. A listener may
+     * change the message, or set request.data to null so that the message is not handled.
+     */
+    on(event: 'receive', callback: (request: { data: unknown }) => void): this;
+    off(event: 'receive', callback: (request: { data: unknown }) => void): this;
   }
 
   export const Connection: {
