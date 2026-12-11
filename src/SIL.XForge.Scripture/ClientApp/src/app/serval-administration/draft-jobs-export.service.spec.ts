@@ -135,6 +135,29 @@ describe('DraftJobsExportService', () => {
 
       expect(rsvRows[1][0]).toBeNull();
     });
+
+    it('includes targetLanguageCode in the same column of the RSV headers and rows', () => {
+      const env = new TestEnvironment();
+      const testRows: SpreadsheetRow[] = [
+        {
+          servalBuildId: 'build-1',
+          status: 'Success',
+          sfProjectId: 'project1',
+          projectName: 'Project 1',
+          targetLanguageCode: 'abc',
+          sfUserId: 'user1',
+          trainingBooks: '',
+          translationBooks: ''
+        }
+      ];
+
+      // SUT
+      const rsvRows: (string | null)[][] = (env.service as any).createRsvRows(testRows);
+
+      const column: number = rsvRows[0].indexOf('targetLanguageCode');
+      expect(column).toBeGreaterThanOrEqual(0);
+      expect(rsvRows[1][column]).toBe('abc');
+    });
   });
 
   describe('exportTsv', () => {
