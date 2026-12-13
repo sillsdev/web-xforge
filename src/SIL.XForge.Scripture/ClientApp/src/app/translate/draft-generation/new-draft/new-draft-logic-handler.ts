@@ -125,11 +125,7 @@ export class NewDraftLogicHandler {
     // least one target chapter must remain available for training.
     const booksOfferedForPartialDrafting = new Set(this.booksOfferedForPartialDrafting);
     return Array.from(this.selectedTargetTrainingScriptureRange.books.keys()).filter(bookId => {
-      if (
-        !booksOfferedForPartialDrafting.has(bookId) &&
-        !this.draftingEngineService.selectedEngineSupportsPerChapterDrafting
-      )
-        return false;
+      if (!booksOfferedForPartialDrafting.has(bookId)) return false;
       const chaptersAvailableForTraining = this.availableTargetTrainingScriptureRange.books.get(bookId);
       return chaptersAvailableForTraining != null && chaptersAvailableForTraining.count() >= 1;
     });
