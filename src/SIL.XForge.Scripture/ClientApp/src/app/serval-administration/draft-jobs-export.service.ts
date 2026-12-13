@@ -25,6 +25,8 @@ export interface SpreadsheetRow {
   status: string;
   sfProjectId: string;
   projectName?: string;
+  /** Language code of the language that the draft is translated into. */
+  targetLanguageCode?: string;
   sfUserId?: string;
   trainingBooks: string;
   translationBooks: string;
@@ -116,6 +118,7 @@ export class DraftJobsExportService extends BaseExportService {
       'status',
       'sfProjectId',
       'projectName',
+      'targetLanguageCode',
       'sfUserId',
       'trainingBooks',
       'translationBooks'
@@ -131,6 +134,7 @@ export class DraftJobsExportService extends BaseExportService {
       row.status,
       row.sfProjectId,
       row.projectName ?? null,
+      row.targetLanguageCode ?? null,
       row.sfUserId ?? null,
       row.trainingBooks,
       row.translationBooks
