@@ -77,6 +77,7 @@ public class MachineProjectService(
 
     // Build specific values
     internal const int FastTrainingSteps = 20;
+    internal const string CheaperLlmModel = "openai/gpt-6-luna";
 
     /// <summary>
     /// Executes <see cref="BuildProjectAsync"/>, and traps any errors during execution.
@@ -1037,10 +1038,22 @@ public class MachineProjectService(
         // Add the tags
         options = AddTags(options);
 
-        // If Fast Training is enabled, override the max_steps
-        if (buildConfig.DraftingEngine == DraftingEngine.NmtWithFastTraining)
+        // Handle overrides for developer settings when creating a draft
+        switch (buildConfig.DraftingEngine)
         {
-            options["max_steps"] = FastTrainingSteps;
+            case DraftingEngine.NmtWithFastTraining:
+                // If the Fast Training flag is enabled, override the max_steps
+                options["max_steps"] = FastTrainingSteps;
+                break;
+            case DraftingEngine.CheaperLlm:
+                // If the flag Use Cheaper LLM is enabled, override the model
+                options["model"] = CheaperLlmModel;
+                break;
+            case DraftingEngine.NmtWithCheaperLlmPostProcessing:
+                // If the flag Use Cheaper LLM is enabled, override the post-edit model and max_steps
+                options["post_edit_model"] = CheaperLlmModel;
+                options["max_steps"] = FastTrainingSteps;
+                break;
         }
 
         string? targetProjectId = corporaSyncInfo
@@ -1178,8 +1191,11 @@ public class MachineProjectService(
         return draftingEngine switch
         {
             DraftingEngine.Echo => Echo,
-            DraftingEngine.Llm => Llm,
-            DraftingEngine.Nmt or DraftingEngine.NmtWithFastTraining or DraftingEngine.NmtWithLlmPostProcessing => Nmt,
+            DraftingEngine.Llm or DraftingEngine.CheaperLlm => Llm,
+            DraftingEngine.Nmt
+            or DraftingEngine.NmtWithFastTraining
+            or DraftingEngine.NmtWithLlmPostProcessing
+            or DraftingEngine.NmtWithCheaperLlmPostProcessing => Nmt,
             _ => throw new ArgumentOutOfRangeException(nameof(draftingEngine)),
         };
     }

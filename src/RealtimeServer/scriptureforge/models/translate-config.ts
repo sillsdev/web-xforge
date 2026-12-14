@@ -61,7 +61,9 @@ export interface DraftUsfmConfig {
 export enum DraftingEngine {
   Echo = 'Echo',
   Llm = 'Llm',
+  CheaperLlm = 'CheaperLlm',
   Nmt = 'Nmt',
+  NmtWithCheaperLlmPostProcessing = 'NmtWithCheaperLlmPostProcessing',
   NmtWithFastTraining = 'NmtWithFastTraining',
   NmtWithLlmPostProcessing = 'NmtWithLlmPostProcessing'
 }
@@ -76,6 +78,7 @@ export interface DraftConfig {
   lastSelectedTranslationScriptureRanges?: ProjectScriptureRange[];
   fastTraining?: boolean;
   useEcho?: boolean;
+  useCheaperLlm?: boolean;
   servalConfig?: string;
   usfmConfig?: DraftUsfmConfig;
   sendEmailOnBuildFinished?: boolean;

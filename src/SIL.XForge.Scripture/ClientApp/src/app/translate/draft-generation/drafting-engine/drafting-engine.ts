@@ -90,7 +90,17 @@ export const DRAFTING_ENGINE_INFO: Record<DraftingEngine, DraftingEngineInfo> = 
     supportsMultipleBooks: true,
     shortEnglishName: 'Core (fast)'
   },
-  [DraftingEngine.Echo]: { usesLlm: false, supportsMultipleBooks: true, shortEnglishName: 'Echo' }
+  [DraftingEngine.Echo]: { usesLlm: false, supportsMultipleBooks: true, shortEnglishName: 'Echo' },
+  [DraftingEngine.CheaperLlm]: {
+    usesLlm: true,
+    supportsMultipleBooks: false,
+    shortEnglishName: 'Frontier (cheaper)'
+  },
+  [DraftingEngine.NmtWithCheaperLlmPostProcessing]: {
+    usesLlm: true,
+    supportsMultipleBooks: false,
+    shortEnglishName: 'Core with Options (cheaper)'
+  }
 };
 
 export function isSelectableDraftingEngine(engine: DraftingEngine): engine is SelectableDraftingEngine {
