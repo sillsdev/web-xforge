@@ -155,6 +155,7 @@ function buildProjectProfile(args: StoryArgs): SFProjectProfile {
         servalConfig: args.withCustomConfig ? '{ "custom": "value" }' : undefined,
         sendEmailOnBuildFinished: false,
         fastTraining: false,
+        useCheaperLlm: false,
         useEcho: false
       }
     }

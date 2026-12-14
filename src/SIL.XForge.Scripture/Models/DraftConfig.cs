@@ -17,6 +17,7 @@ public class DraftConfig
     public IList<string>? LastAvailableTrainingDataFiles { get; set; }
     public IList<ProjectScriptureRange> LastSelectedTranslationScriptureRanges { get; set; } = [];
     public bool? FastTraining { get; set; }
+    public bool? UseCheaperLlm { get; set; }
     public bool? UseEcho { get; set; }
     public string? ServalConfig { get; set; }
     public DraftUsfmConfig? UsfmConfig { get; set; }

@@ -36,6 +36,8 @@ export interface DraftingEngineInfo {
   usesLlm: boolean;
   /** Whether the engine can draft more than one book in a single draft. */
   supportsMultipleBooks: boolean;
+  /** Whether the engine can denormalize quotations. */
+  supportsQuoteDenormalization: boolean;
   /**
    * The engine's name in English, shortened where it can be. It is shown where engine names are not localized: in
    * Serval admin tables, and wherever a developer engine is named, as only developers and testers make drafts with
@@ -54,6 +56,7 @@ export const SELECTABLE_DRAFTING_ENGINE_INFO: Record<SelectableDraftingEngine, S
   [DraftingEngine.Nmt]: {
     usesLlm: false,
     supportsMultipleBooks: true,
+    supportsQuoteDenormalization: true,
     shortEnglishName: 'Core',
     text: {
       name: 'drafting_engine.name_nllb',
@@ -64,6 +67,7 @@ export const SELECTABLE_DRAFTING_ENGINE_INFO: Record<SelectableDraftingEngine, S
   [DraftingEngine.NmtWithLlmPostProcessing]: {
     usesLlm: true,
     supportsMultipleBooks: false,
+    supportsQuoteDenormalization: false,
     shortEnglishName: 'Core with Options',
     text: {
       name: 'drafting_engine.name_nllb_llm',
@@ -74,6 +78,7 @@ export const SELECTABLE_DRAFTING_ENGINE_INFO: Record<SelectableDraftingEngine, S
   [DraftingEngine.Llm]: {
     usesLlm: true,
     supportsMultipleBooks: false,
+    supportsQuoteDenormalization: false,
     shortEnglishName: 'Frontier',
     text: {
       name: 'drafting_engine.name_llm',
@@ -88,9 +93,27 @@ export const DRAFTING_ENGINE_INFO: Record<DraftingEngine, DraftingEngineInfo> = 
   [DraftingEngine.NmtWithFastTraining]: {
     usesLlm: false,
     supportsMultipleBooks: true,
+    supportsQuoteDenormalization: true,
     shortEnglishName: 'Core (fast)'
   },
-  [DraftingEngine.Echo]: { usesLlm: false, supportsMultipleBooks: true, shortEnglishName: 'Echo' }
+  [DraftingEngine.Echo]: {
+    usesLlm: false,
+    supportsMultipleBooks: true,
+    supportsQuoteDenormalization: true,
+    shortEnglishName: 'Echo'
+  },
+  [DraftingEngine.CheaperLlm]: {
+    usesLlm: true,
+    supportsMultipleBooks: false,
+    supportsQuoteDenormalization: false,
+    shortEnglishName: 'Frontier (cheaper)'
+  },
+  [DraftingEngine.NmtWithCheaperLlmPostProcessing]: {
+    usesLlm: true,
+    supportsMultipleBooks: false,
+    supportsQuoteDenormalization: false,
+    shortEnglishName: 'Core with Options (cheaper)'
+  }
 };
 
 export function isSelectableDraftingEngine(engine: DraftingEngine): engine is SelectableDraftingEngine {
