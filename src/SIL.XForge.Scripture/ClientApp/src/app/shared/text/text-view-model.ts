@@ -234,8 +234,9 @@ export class TextViewModel implements OnDestroy, LynxTextModelConverter {
    *
    * @param {Delta} delta The view model delta.
    * @param {EmitterSource} source The source of the change.
+   * @param {boolean} isOnline Whether the user is online.
    */
-  update(delta: Delta, source: EmitterSource): void {
+  update(delta: Delta, source: EmitterSource, isOnline: boolean): void {
     const editor = this.checkEditor();
     if (this.textDoc == null) {
       return;
@@ -250,11 +251,11 @@ export class TextViewModel implements OnDestroy, LynxTextModelConverter {
     }
 
     // Re-compute segment boundaries so the insertion point stays in the right place.
-    void this.updateSegments(editor);
+    void this.updateSegments(editor, isOnline);
 
     // Defer the update, since it might cause the segment ranges to be out-of-sync with the view model
     void Promise.resolve().then(() => {
-      const updateDelta = this.updateSegments(editor);
+      const updateDelta = this.updateSegments(editor, isOnline);
       if (updateDelta.ops != null && updateDelta.ops.length > 0) {
         // Clean up blanks in quill editor. This may result in re-entering the update() method.
         // We force the source to be user for blank ops so that any created when coming online are sent to ShareDB.
@@ -657,7 +658,7 @@ export class TextViewModel implements OnDestroy, LynxTextModelConverter {
    * Re-generate segment boundaries from quill editor ops. Return ops to clean up where and whether blanks are
    * represented.
    */
-  private updateSegments(editor: Quill): Delta {
+  private updateSegments(editor: Quill, isOnline: boolean): Delta {
     const convertDelta = new Delta();
     let fixDelta = new Delta();
     let fixOffset = 0;
@@ -705,7 +706,7 @@ export class TextViewModel implements OnDestroy, LynxTextModelConverter {
                 paraSegment.ref = getParagraphRef(nextIds, paraSegment.ref, paraSegment.ref + '/' + style);
               }
 
-              [fixDelta, fixOffset] = this.fixSegment(editor, paraSegment, fixDelta, fixOffset);
+              [fixDelta, fixOffset] = this.fixSegment(editor, paraSegment, fixDelta, fixOffset, isOnline);
               this._segments.set(paraSegment.ref, { index: paraSegment.index, length: paraSegment.length });
             }
             paraSegments = [];
@@ -726,7 +727,7 @@ export class TextViewModel implements OnDestroy, LynxTextModelConverter {
           // title/header
           curSegment ??= new SegmentInfo('', curIndex);
           curSegment.ref = getParagraphRef(nextIds, style, style);
-          [fixDelta, fixOffset] = this.fixSegment(editor, curSegment, fixDelta, fixOffset);
+          [fixDelta, fixOffset] = this.fixSegment(editor, curSegment, fixDelta, fixOffset, isOnline);
           this._segments.set(curSegment.ref, { index: curSegment.index, length: curSegment.length });
           paraSegments = [];
           curIndex += curSegment.length + len;
@@ -799,8 +800,16 @@ export class TextViewModel implements OnDestroy, LynxTextModelConverter {
 
   /** Computes and adds to `fixDelta` a change to add or remove a blank indication as needed on `segment`, and other
    * fixes. */
-  private fixSegment(editor: Quill, segment: SegmentInfo, fixDelta: Delta, fixOffset: number): [Delta, number] {
-    if (segment.length - segment.notesCount === 0) {
+  private fixSegment(
+    editor: Quill,
+    segment: SegmentInfo,
+    fixDelta: Delta,
+    fixOffset: number,
+    isOnline: boolean
+  ): [Delta, number] {
+    // inserting blank embeds onto text docs while offline creates a scenario where quill misinterprets
+    // the diff delta and can cause merge issues when returning online and duplicating verse segments
+    if (segment.length - segment.notesCount === 0 && isOnline) {
       // insert blank
       const delta = new Delta();
       // insert blank after any existing notes
