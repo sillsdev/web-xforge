@@ -32,9 +32,14 @@ export class DraftingEngineService {
     return this.availability.selectedEngine;
   }
 
-  /** Returns a value indicating whether the selected engine support per-chapter drafting. */
+  /** Returns a value indicating whether the selected engine supports per-chapter drafting. */
   get selectedEngineSupportsPerChapterDrafting(): boolean {
     return this.availability.selectedEngine === DraftingEngine.Llm;
+  }
+
+  /** Returns a value indicating whether the selected engine uses an LLM */
+  get selectedEngineUsesLlm(): boolean {
+    return SELECTABLE_DRAFTING_ENGINE_INFO[this.selectedEngine].usesLlm;
   }
 
   /** How the project's selected engine is described to the project's users. */

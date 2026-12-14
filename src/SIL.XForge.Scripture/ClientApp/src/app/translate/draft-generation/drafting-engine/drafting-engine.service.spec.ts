@@ -65,6 +65,33 @@ describe('DraftingEngineService', () => {
     });
   });
 
+  describe('selectedEngineUsesLlm', () => {
+    it('is false for NMT', () => {
+      const env = new TestEnvironment({ draftingEngine: DraftingEngine.Nmt });
+
+      expect(env.service.selectedEngineUsesLlm).toBeFalse();
+    });
+
+    it('is true for NMT+LLM', () => {
+      const env = new TestEnvironment({
+        availableDraftingEngines: [DraftingEngine.NmtWithLlmPostProcessing],
+        draftingEngine: DraftingEngine.NmtWithLlmPostProcessing
+      });
+
+      expect(env.service.selectedEngine).toBe(DraftingEngine.NmtWithLlmPostProcessing);
+      expect(env.service.selectedEngineUsesLlm).toBeTrue();
+    });
+
+    it('is true for LLM', () => {
+      const env = new TestEnvironment({
+        availableDraftingEngines: [DraftingEngine.Llm],
+        draftingEngine: DraftingEngine.Llm
+      });
+
+      expect(env.service.selectedEngineUsesLlm).toBeTrue();
+    });
+  });
+
   describe('shouldShow', () => {
     it('is false for the default engine of a project that has no other engine', () => {
       const env = new TestEnvironment({});
@@ -111,6 +138,10 @@ describe('DraftingEngineService', () => {
 
       expect(env.service.nameForBuild(TestEnvironment.build('Echo'))).toBe('Echo');
       expect(env.service.nameForBuild(TestEnvironment.build('NmtWithFastTraining'))).toBe('Core (fast)');
+      expect(env.service.nameForBuild(TestEnvironment.build('CheaperLlm'))).toBe('Frontier (cheaper)');
+      expect(env.service.nameForBuild(TestEnvironment.build('NmtWithCheaperLlmPostProcessing'))).toBe(
+        'Core with Options (cheaper)'
+      );
     });
 
     it('is undefined when the server did not report the engine', () => {
