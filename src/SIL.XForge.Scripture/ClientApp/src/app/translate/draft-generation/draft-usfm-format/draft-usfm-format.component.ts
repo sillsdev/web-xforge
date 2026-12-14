@@ -13,7 +13,6 @@ import { TranslocoMarkupModule } from 'ngx-transloco-markup';
 import { Delta } from 'quill';
 import { SFProjectProfile } from 'realtime-server/lib/esm/scriptureforge/models/sf-project';
 import {
-  DraftingEngine,
   DraftUsfmConfig,
   ParagraphBreakFormat,
   QuoteFormat
@@ -41,6 +40,7 @@ import { DraftGenerationService } from '../draft-generation.service';
 import { DraftHandlingService } from '../draft-handling.service';
 import { DraftSourcesAsArrays } from '../draft-source';
 import { DraftSourcesService } from '../draft-sources.service';
+import { DraftingEngineService } from '../drafting-engine/drafting-engine.service';
 
 @Component({
   selector: 'app-draft-usfm-format',
@@ -98,6 +98,7 @@ export class DraftUsfmFormatComponent extends DataLoadingComponent implements Af
     private readonly activatedRoute: ActivatedRoute,
     private readonly activatedProjectService: ActivatedProjectService,
     private readonly draftHandlingService: DraftHandlingService,
+    draftingEngineService: DraftingEngineService,
     private readonly draftGenerationService: DraftGenerationService,
     private readonly draftSourcesService: DraftSourcesService,
     private readonly projectService: SFProjectService,
@@ -116,10 +117,7 @@ export class DraftUsfmFormatComponent extends DataLoadingComponent implements Af
       .subscribe(async projectId => {
         const currentBuild = await firstValueFrom(this.draftGenerationService.getLastCompletedBuild(projectId));
         this.canDenormalizeQuotes = currentBuild?.additionalInfo?.canDenormalizeQuotes;
-        this.showQuoteStyle = !(
-          currentBuild?.additionalInfo?.translationEngineType === DraftingEngine.Llm ||
-          currentBuild?.additionalInfo?.translationEngineType === DraftingEngine.NmtWithLlmPostProcessing
-        );
+        this.showQuoteStyle = draftingEngineService.buildSupportsQuoteDenormalization(currentBuild);
       });
   }
 

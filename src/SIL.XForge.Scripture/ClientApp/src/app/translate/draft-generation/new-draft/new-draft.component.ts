@@ -8,6 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
+import { MatRadioModule } from '@angular/material/radio';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoModule } from '@ngneat/transloco';
 import { Canon } from '@sillsdev/scripture';
@@ -75,24 +76,25 @@ const PAGES_BY_ORDER = [
   templateUrl: './new-draft.component.html',
   styleUrls: ['./new-draft.component.scss'],
   imports: [
-    MatProgressSpinner,
+    BookMultiSelectComponent,
+    CommonModule,
     ConfirmSourcesComponent,
     CopyrightBannerComponent,
+    DraftPendingUpdatesComponent,
+    FormsModule,
+    L10nNumberPipe,
     MatButtonModule,
     MatCardModule,
     MatCheckboxModule,
-    MatIconModule,
-    BookMultiSelectComponent,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
+    MatProgressSpinner,
+    MatRadioModule,
     NoticeComponent,
-    DraftPendingUpdatesComponent,
-    FormsModule,
-    TranslocoModule,
+    RouterLink,
     TranslocoMarkupModule,
-    CommonModule,
-    L10nNumberPipe,
-    RouterLink
+    TranslocoModule
   ]
 })
 export class NewDraftComponent {
@@ -114,8 +116,7 @@ export class NewDraftComponent {
   trainingExclusionsExpanded = false;
 
   sendEmailOnBuildFinished: boolean = false;
-  fastTraining: boolean = false;
-  useEcho: boolean = false;
+  draftingEngineOverride?: DraftingEngine;
   readonly draftDurationHours = DRAFT_DURATION_HOURS;
   private isTrainingOptional: boolean = false;
 
@@ -195,8 +196,13 @@ export class NewDraftComponent {
     const draftConfig = this.activatedProjectService.projectDoc?.data?.translateConfig?.draftConfig;
     this.sendEmailOnBuildFinished = draftConfig?.sendEmailOnBuildFinished ?? false;
     if (this.featureFlags.showDeveloperTools.enabled) {
-      this.fastTraining = draftConfig?.fastTraining ?? false;
-      this.useEcho = draftConfig?.useEcho ?? false;
+      if ((draftConfig?.fastTraining ?? false) && !this.draftingEngines.selectedEngineUsesLlm) {
+        this.draftingEngineOverride = DraftingEngine.NmtWithFastTraining;
+      } else if ((draftConfig?.useCheaperLlm ?? false) && this.draftingEngines.selectedEngineUsesLlm) {
+        this.draftingEngineOverride = DraftingEngine.CheaperLlm;
+      } else if (draftConfig?.useEcho ?? false) {
+        this.draftingEngineOverride = DraftingEngine.Echo;
+      }
     }
 
     const projects = await projectsPromise;
@@ -1016,9 +1022,16 @@ export class NewDraftComponent {
 
   /** The engine this draft will be generated with: the project's engine, unless a developer option replaces it. */
   private get draftingEngine(): DraftingEngine {
-    if (this.useEcho) return DraftingEngine.Echo;
-    if (this.fastTraining) return DraftingEngine.NmtWithFastTraining;
-    return this.draftingEngines.selectedEngine;
+    if (
+      this.draftingEngines.selectedEngine === DraftingEngine.NmtWithLlmPostProcessing &&
+      this.draftingEngineOverride === DraftingEngine.CheaperLlm
+    ) {
+      return DraftingEngine.NmtWithCheaperLlmPostProcessing;
+    } else if (this.draftingEngineOverride != null) {
+      return this.draftingEngineOverride;
+    } else {
+      return this.draftingEngines.selectedEngine;
+    }
   }
 
   /** Whether more books are selected for drafting than the engine can draft at once. */

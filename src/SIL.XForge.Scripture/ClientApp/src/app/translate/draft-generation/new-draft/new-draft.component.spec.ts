@@ -812,7 +812,7 @@ describe('NewDraftComponent', () => {
       const env = new TestEnvironment(testState, { draftingEngine: DraftingEngine.Llm });
       tick();
       env.component.page = 'draft_books';
-      env.component.useEcho = true;
+      env.component.draftingEngineOverride = DraftingEngine.Echo;
       env.component.logicHandler.selectDraftingBooks(['GEN', 'MAT']);
 
       // Even though Echo allows multiple books, LLM does not, so we use LLM's restrictions
