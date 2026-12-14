@@ -369,16 +369,31 @@
         <mat-card class="summary-card">
           <mat-card-content>
             <h1>Developer options</h1>
-            <div>
-              <mat-checkbox [(ngModel)]="fastTraining">
-                <strong class="semi-bold">Fast Training</strong> - saves time but greatly reduces accuracy
-              </mat-checkbox>
-            </div>
-            <div>
-              <mat-checkbox [(ngModel)]="useEcho">
-                <strong class="semi-bold">Echo Translation Engine</strong> - echoes source text instead of translating
-              </mat-checkbox>
-            </div>
+            <mat-radio-group [(ngModel)]="overrideDraftingEngine">
+              <div>
+                <mat-radio-button [value]="undefined">
+                  <strong class="semi-bold">None</strong> - uses the default options
+                </mat-radio-button>
+              </div>
+              @if (draftingEngines.selectedEngineUsesLlm) {
+                <div>
+                  <mat-radio-button value="CheaperLlm">
+                    <strong class="semi-bold">Use Cheaper LLM</strong> - uses OpenAI GPT-6 Luna for translation
+                  </mat-radio-button>
+                </div>
+              } @else {
+                <div>
+                  <mat-radio-button value="NmtWithFastTraining">
+                    <strong class="semi-bold">Fast Training</strong> - saves time but greatly reduces accuracy
+                  </mat-radio-button>
+                </div>
+              }
+              <div>
+                <mat-radio-button value="Echo">
+                  <strong class="semi-bold">Echo Translation Engine</strong> - echoes source text instead of translating
+                </mat-radio-button>
+              </div>
+            </mat-radio-group>
           </mat-card-content>
         </mat-card>
       }

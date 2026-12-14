@@ -34,7 +34,13 @@ describe('drafting engine', () => {
     it('leaves out the developer engines, which are not chosen per project', () => {
       expect(
         resolveDraftingEngines(
-          [DraftingEngine.Echo, DraftingEngine.NmtWithFastTraining, DraftingEngine.Llm],
+          [
+            DraftingEngine.Echo,
+            DraftingEngine.NmtWithFastTraining,
+            DraftingEngine.CheaperLlm,
+            DraftingEngine.NmtWithCheaperLlmPostProcessing,
+            DraftingEngine.Llm
+          ],
           DraftingEngine.Echo
         )
       ).toEqual({ availableEngines: [DraftingEngine.Nmt, DraftingEngine.Llm], selectedEngine: DraftingEngine.Nmt });
@@ -84,7 +90,12 @@ describe('drafting engine', () => {
       expect(DRAFTING_ENGINE_INFO[engine].usesLlm).withContext(engine).toBeFalse();
       expect(DRAFTING_ENGINE_INFO[engine].supportsMultipleBooks).withContext(engine).toBeTrue();
     }
-    for (const engine of [DraftingEngine.NmtWithLlmPostProcessing, DraftingEngine.Llm]) {
+    for (const engine of [
+      DraftingEngine.NmtWithLlmPostProcessing,
+      DraftingEngine.Llm,
+      DraftingEngine.CheaperLlm,
+      DraftingEngine.NmtWithCheaperLlmPostProcessing
+    ]) {
       expect(DRAFTING_ENGINE_INFO[engine].usesLlm).withContext(engine).toBeTrue();
       expect(DRAFTING_ENGINE_INFO[engine].supportsMultipleBooks).withContext(engine).toBeFalse();
     }

@@ -5174,6 +5174,7 @@ public class MachineApiServiceTests
 
     [TestCase(DraftingEngine.Echo)]
     [TestCase(DraftingEngine.Llm)]
+    [TestCase(DraftingEngine.CheaperLlm)]
     [TestCase(DraftingEngine.NmtWithFastTraining)]
     public async Task StartPreTranslationBuildAsync_Success_AllowedDraftingEnginesConfigured(
         DraftingEngine draftingEngine
@@ -5203,6 +5204,7 @@ public class MachineApiServiceTests
 
     [TestCase(DraftingEngine.Nmt)]
     [TestCase(DraftingEngine.NmtWithLlmPostProcessing)]
+    [TestCase(DraftingEngine.NmtWithCheaperLlmPostProcessing)]
     public async Task StartPreTranslationBuildAsync_Invalid_AllowedDraftingEnginesConfigured(
         DraftingEngine draftingEngine
     )
@@ -5250,7 +5252,9 @@ public class MachineApiServiceTests
     }
 
     [TestCase(DraftingEngine.Llm)]
+    [TestCase(DraftingEngine.CheaperLlm)]
     [TestCase(DraftingEngine.NmtWithLlmPostProcessing)]
+    [TestCase(DraftingEngine.NmtWithCheaperLlmPostProcessing)]
     public async Task StartPreTranslationBuildAsync_Invalid_AllowedDraftingEnginesNotConfigured(
         DraftingEngine draftingEngine
     )

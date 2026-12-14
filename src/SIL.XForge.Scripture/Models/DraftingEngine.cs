@@ -10,4 +10,6 @@ public enum DraftingEngine
     Llm,
     NmtWithFastTraining,
     NmtWithLlmPostProcessing,
+    CheaperLlm,
+    NmtWithCheaperLlmPostProcessing,
 }
