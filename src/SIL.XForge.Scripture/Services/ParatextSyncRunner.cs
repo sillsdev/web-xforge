@@ -709,6 +709,14 @@ public class ParatextSyncRunner : IParatextSyncRunner
         await NotifySyncProgress(syncPhase, 0.5);
         int i = 0;
         List<BiblicalTerm> biblicalTermsToUpdate = [];
+
+        // Index the Paratext terms by id, keeping the first of any that share an id
+        Dictionary<string, BiblicalTerm> paratextTermsById = [];
+        foreach (BiblicalTerm paratextTerm in biblicalTermsChanges.BiblicalTerms)
+        {
+            paratextTermsById.TryAdd(paratextTerm.TermId, paratextTerm);
+        }
+
         foreach (IDocument<BiblicalTerm> biblicalTermDoc in biblicalTermDocs)
         {
             i++;
@@ -716,9 +724,7 @@ public class ParatextSyncRunner : IParatextSyncRunner
             {
                 await NotifySyncProgress(syncPhase, 0.5 + (0.25 * i / biblicalTermDocs.Count));
             }
-            BiblicalTerm? biblicalTerm = biblicalTermsChanges.BiblicalTerms.FirstOrDefault(b =>
-                b.TermId == biblicalTermDoc.Data.TermId
-            );
+            paratextTermsById.TryGetValue(biblicalTermDoc.Data.TermId, out BiblicalTerm? biblicalTerm);
             if (
                 biblicalTerm is not null
                 && (
@@ -785,6 +791,14 @@ public class ParatextSyncRunner : IParatextSyncRunner
 
         // Add and Update existing terms
         LogMetric("Updating biblical terms");
+
+        // Index the Scripture Forge docs by term id, keeping the first of any that share a term id
+        Dictionary<string, IDocument<BiblicalTerm>> biblicalTermDocsByTermId = [];
+        foreach (IDocument<BiblicalTerm> doc in biblicalTermDocs)
+        {
+            biblicalTermDocsByTermId.TryAdd(doc.Data.TermId, doc);
+        }
+
         int i = 0;
         foreach (BiblicalTerm biblicalTerm in biblicalTermsChanges.BiblicalTerms)
         {
@@ -793,9 +807,7 @@ public class ParatextSyncRunner : IParatextSyncRunner
             {
                 await NotifySyncProgress(syncPhase, (double)i / biblicalTermsChanges.BiblicalTerms.Count);
             }
-            IDocument<BiblicalTerm>? biblicalTermDoc = biblicalTermDocs.FirstOrDefault(b =>
-                b.Data.TermId == biblicalTerm.TermId
-            );
+            biblicalTermDocsByTermId.TryGetValue(biblicalTerm.TermId, out IDocument<BiblicalTerm>? biblicalTermDoc);
             if (biblicalTermDoc is null)
             {
                 // Add the document
@@ -813,12 +825,16 @@ public class ParatextSyncRunner : IParatextSyncRunner
                 tasks.Add(
                     biblicalTermDoc.SubmitJson0OpAsync(op =>
                     {
-                        op.Set(b => b.Transliteration, biblicalTerm.Transliteration);
-                        op.Set(b => b.Renderings, biblicalTerm.Renderings, _listStringComparer);
-                        op.Set(b => b.Description, biblicalTerm.Description);
-                        op.Set(b => b.Language, biblicalTerm.Language);
-                        op.Set(b => b.Links, biblicalTerm.Links, _listStringComparer);
-                        op.Set(b => b.References, biblicalTerm.References, _listIntComparer);
+                        // Pass the current values so that an unchanged field is skipped by a plain comparison.
+                        // Without them, Set compiles the field expression to read the current value, which costs
+                        // seconds per sync across thousands of terms that have not changed.
+                        BiblicalTerm current = biblicalTermDoc.Data;
+                        op.Set(b => b.Transliteration, biblicalTerm.Transliteration, current.Transliteration);
+                        op.Set(b => b.Renderings, biblicalTerm.Renderings, current.Renderings, _listStringComparer);
+                        op.Set(b => b.Description, biblicalTerm.Description, current.Description);
+                        op.Set(b => b.Language, biblicalTerm.Language, current.Language);
+                        op.Set(b => b.Links, biblicalTerm.Links, current.Links, _listStringComparer);
+                        op.Set(b => b.References, biblicalTerm.References, current.References, _listIntComparer);
 
                         // Add/Update definitions
                         foreach ((string language, BiblicalTermDefinition definition) in biblicalTerm.Definitions)
@@ -873,9 +889,10 @@ public class ParatextSyncRunner : IParatextSyncRunner
         }
 
         // Remove missing biblical terms
+        HashSet<string> paratextTermIds = [.. biblicalTermsChanges.BiblicalTerms.Select(b => b.TermId)];
         foreach (
             IDocument<BiblicalTerm> biblicalTermDoc in biblicalTermDocs.Where(doc =>
-                !biblicalTermsChanges.BiblicalTerms.Select(b => b.TermId).Contains(doc.Data.TermId)
+                !paratextTermIds.Contains(doc.Data.TermId)
             )
         )
         {
