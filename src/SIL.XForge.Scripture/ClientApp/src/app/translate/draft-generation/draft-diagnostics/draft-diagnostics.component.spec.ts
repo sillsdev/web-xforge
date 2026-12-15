@@ -121,6 +121,43 @@ describe('DraftDiagnosticsComponent', () => {
     }));
   });
 
+  describe('unable to locate parent project', () => {
+    it('should show the unable to locate parent project warnings if there are diagnostics', fakeAsync(() => {
+      const env = new TestEnvironment();
+      const build = {
+        executionData: {
+          diagnostics: [
+            {
+              code: ServalDiagnosticCode.UnableToLocateParentProject,
+              data: { parentProjectName: 'PARENT', daughterProjectName: 'DAUGHTER', monolingualCorpusId: 'abc123' }
+            } as Partial<ServalBuildDiagnostic>,
+            {
+              code: ServalDiagnosticCode.UnableToLocateParentProject,
+              data: { parentProjectName: 'PARENT', daughterProjectName: 'DAUGHTER', monolingualCorpusId: 'def456' }
+            } as Partial<ServalBuildDiagnostic>,
+            {
+              code: ServalDiagnosticCode.UnableToLocateParentProject,
+              data: { parentProjectName: 'PARENT2', daughterProjectName: 'DAUGHTER2' }
+            } as Partial<ServalBuildDiagnostic>
+          ]
+        }
+      } as BuildDto;
+
+      // SUT
+      env.component.build = build;
+      tick();
+      env.fixture.detectChanges();
+
+      expect(
+        env.fixture.nativeElement.querySelector('app-notice[data-test-id="unable-to-locate-parent-project"]')
+      ).not.toBeNull();
+      expect(env.component.tooFewSegmentsSelectedForTraining).toBeUndefined();
+      expect(env.component.unableToLocateParentProjects).not.toBeUndefined();
+      expect(env.component.unableToLocateParentProjects?.length).toBe(2);
+      expect(env.component.showLowConfidenceDiagnostic).toBeFalse();
+    }));
+  });
+
   it('should not show notices for unknown diagnostics', fakeAsync(() => {
     const env = new TestEnvironment();
     const build = {
