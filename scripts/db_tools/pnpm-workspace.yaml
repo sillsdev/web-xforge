@@ -1,4 +1,2 @@
 minimumReleaseAge: 10080 # 7 days
-minimumReleaseAgeExclude:
-  - follow-redirects@1.16.2
 minimumReleaseAgeExcludePrune: true

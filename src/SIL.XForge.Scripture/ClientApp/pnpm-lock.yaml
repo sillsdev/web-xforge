@@ -3723,9 +3723,6 @@ packages:
   '@types/whatwg-url@13.0.0':
     resolution: {integrity: sha512-N8WXpbE6Wgri7KUSvrmQcqrMllKZ9uxkYWMt+mCSGwNc0Hsw9VQTW7ApqI4XNrx6/SaM2QQJCzMPDEXE058s+Q==}
 
-  '@types/whatwg-url@8.2.2':
-    resolution: {integrity: sha512-FtQu10RWgn3D9U4aazdwIE2yzphmTJREDqNdODHrbrZmmMqI0vMheC/6NE/J1Yveaj8H+ela+YwWTjq5PGmuhA==}
-
   '@types/ws@8.18.1':
     resolution: {integrity: sha512-ThVF6DCVhA8kUGy+aazFQ4kXQ7E1Ty7A3ypFOe0IcJV8O/M511G99AW24irKrW56Wt44yG9+ij8FaqoBGkuBXg==}
 
@@ -4392,10 +4389,6 @@ packages:
 
   bson-objectid@2.0.4:
     resolution: {integrity: sha512-vgnKAUzcDoa+AeyYwXCoHyF2q6u/8H46dxu5JN+4/TZeq/Dlinn0K6GvxsCLb3LHUJl0m/TLiEK31kUwtgocMQ==}
-
-  bson@4.7.2:
-    resolution: {integrity: sha512-Ry9wCtIZ5kGqkJoi6aD8KjxFZEx78guTQDnpXWiNthsxzrxAK/i8E6pCHAIZTbaEFWcOCvbecMukfK7XUvyLpQ==}
-    engines: {node: '>=6.9.0'}
 
   bson@7.3.4:
     resolution: {integrity: sha512-eb33j2Ha6xgygjJ8bhI3sYaI9cLAbSaopZLRJQ5/rxk32XyBSoVVcbeHIzVGJx1SyQpyyoElkoEZgQrg+RVVoA==}
@@ -7156,19 +7149,12 @@ packages:
   mnemonist@0.38.5:
     resolution: {integrity: sha512-bZTFT5rrPKtPJxj8KSV0WkPyNxl72vQepqqVUAW2ARUpUSF2qXMB6jZj7hW5/k7C1rtpzqbD/IIbJwLXUjCHeg==}
 
-  mongodb-connection-string-url@2.6.0:
-    resolution: {integrity: sha512-WvTZlI9ab0QYtTYnuMLgobULWhokRjtC7db9LtcVfJ+Hsnyr5eo6ZtNAt3Ly24XZScGMelOcGtm7lSn0332tPQ==}
-
   mongodb-connection-string-url@7.0.3:
     resolution: {integrity: sha512-5I/pX3C2gPEz1EDdYMdZwBx1b/jE/f+J+KItSUJ02uQZ66bbe7kHKjv2uqCHJWaMCagem3dyfWqoAcv+XYZ6aw==}
     engines: {node: '>=20.19.0'}
 
-  mongodb@4.17.2:
-    resolution: {integrity: sha512-mLV7SEiov2LHleRJPMPrK2PMyhXFZt2UQLC4VD4pnth3jMjYKHhtqfwwkkvS/NXuo/Fp3vbhaNcXrIDaLRb9Tg==}
-    engines: {node: '>=12.9.0'}
-
-  mongodb@7.9.1:
-    resolution: {integrity: sha512-OWtk/bcf8tx4Qe6lB8OsMksOwGGhC2FH+zl5UNwE+L7uz2VQDhCcnJThAvInEaBrEDaSsUWlMRbuFR4/TjF44w==}
+  mongodb@7.10.0:
+    resolution: {integrity: sha512-BQuCo2KC+3iqWKYDJNMX3m/v5brHryW8HFzNLhZ0JVhfAxmAYd9n7bnFrbUj01vhQB6jc3EibillgxioT9ruxw==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
       '@aws-sdk/credential-providers': ^3.806.0
@@ -8426,11 +8412,11 @@ packages:
   sharedb-access@5.0.0:
     resolution: {integrity: sha512-qXMZp/gA8ANLeWA4ChSwIv7DSJt9JLXX8lQWEFXFINT0/D+anX1s6U7+BR1DU1DWg5wy3mtgfFLGLIcZhNzsVw==}
 
-  sharedb-milestone-mongo@3.0.2:
-    resolution: {integrity: sha512-xvHC0QE3xKnuU6f7UW61I+bDBSvWzuXZ4E/L25rCmtUHpw92TmJzARtjvxeIrkEoLHTHm+9ISnRc29iCxhMMrw==}
+  sharedb-milestone-mongo@3.0.3:
+    resolution: {integrity: sha512-Zv5ySYC+dQDDaTG4DcbBagirO0IRXoEesNwaPv5CoKwh7V4UVPcwyAwjSAR6ktWF1QN7vi2ZX0DjVqi8oizzFQ==}
 
-  sharedb-mongo@6.0.4:
-    resolution: {integrity: sha512-+xwtkCT5rtKgljiRNoOK187xsBaasuxenvVoDXgmtLY2d0OfaGkT8N7UxgyQs+PCJW14LfoF7J0nckY79VfA+A==}
+  sharedb-mongo@6.0.6:
+    resolution: {integrity: sha512-sY6CrKZphZmQnDg/cvYtWGmxT0I64vpJNgIEmNoKy4I+GxvqvgPnlO0fybRhlPsk9a/7dj++LUJUpSU9WkJnKQ==}
 
   sharedb@8.0.0:
     resolution: {integrity: sha512-Ft6ZWlR6J8y/rsFCXtoG0NgkFBpFYvXBOPELfLFZDlr0EFFIYfl5bz/a8e21g98saVQsR3cKQYeUPK+LaJ+mfQ==}
@@ -8890,10 +8876,6 @@ packages:
   tr46@0.0.3:
     resolution: {integrity: sha512-N3WMsuqV66lT30CrXNbEjx4GEwlow3v6rr4mCcv6prnfwhS01rkgyFdjPNBYd9br7LpXV1+Emh01fHnq2Gdgrw==}
 
-  tr46@3.0.0:
-    resolution: {integrity: sha512-l7FvfAHlcmulp8kr+flpQZmVwtu7nfRV7NZujtN0OqES8EL4O4e0qqzL0DC5gAvx/ZC/9lk6rhcUwYvkBnBnYA==}
-    engines: {node: '>=12'}
-
   tr46@6.0.0:
     resolution: {integrity: sha512-bLVMLPtstlZ4iMQHpFHTR7GAGj2jxi8Dg0s2h2MafAE4uSWF98FC/3MomU51iQAMf8/qDUbKWf5GxuvvVcXEhw==}
     engines: {node: '>=20'}
@@ -9239,10 +9221,6 @@ packages:
   webidl-conversions@3.0.1:
     resolution: {integrity: sha512-2JAn3z8AR6rjK8Sm8orRC0h/bcl/DqL7tRPdGZ4I1CjdF+EaMLmYxBHyXuKL849eucPFhvBoxMsflfOb8kxaeQ==}
 
-  webidl-conversions@7.0.0:
-    resolution: {integrity: sha512-VwddBukDzu71offAQR975unBIGqfKZpM+8ZX6ySk8nYhVoo5CYaZyzt3YBvYtRtO+aoGlqxPg/B87NGVZ/fu6g==}
-    engines: {node: '>=12'}
-
   webidl-conversions@8.0.1:
     resolution: {integrity: sha512-BMhLD/Sw+GbJC21C/UgyaZX41nPt8bUTg+jWyDeg7e7YN4xOM05YPSIXceACnXVtqyEw/LMClUQMtMZ+PGGpqQ==}
     engines: {node: '>=20'}
@@ -9353,10 +9331,6 @@ packages:
   whatwg-mimetype@4.0.0:
     resolution: {integrity: sha512-QaKxh0eNIi2mE9p2vEdzfagOKHCcj1pJ56EEHGQOVxp8r9/iszLUUV7v89x9O1p/T+NlTM5W7jW6+cz4Fq1YVg==}
     engines: {node: '>=18'}
-
-  whatwg-url@11.0.0:
-    resolution: {integrity: sha512-RKT8HExMpoYx4igMiVMY83lN6UeITKJlBQ+vR/8ZJ8OCdSiN3RwCq+9gH0+Xzj0+5IrM6i4j/6LuvzbZIQgEcQ==}
-    engines: {node: '>=12'}
 
   whatwg-url@15.1.0:
     resolution: {integrity: sha512-2ytDk0kiEj/yu90JOAp44PVPUkO9+jVhyf+SybKlRHSDlvOOZhdPIrr7xTH64l4WixO2cP+wQIcgujkGBPPz6g==}
@@ -13380,11 +13354,6 @@ snapshots:
     dependencies:
       '@types/webidl-conversions': 7.0.3
 
-  '@types/whatwg-url@8.2.2':
-    dependencies:
-      '@types/node': 22.20.4
-      '@types/webidl-conversions': 7.0.3
-
   '@types/ws@8.18.1':
     dependencies:
       '@types/node': 22.20.4
@@ -14158,10 +14127,6 @@ snapshots:
       node-int64: 0.4.0
 
   bson-objectid@2.0.4: {}
-
-  bson@4.7.2:
-    dependencies:
-      buffer: 5.7.1
 
   bson@7.3.4: {}
 
@@ -17408,26 +17373,12 @@ snapshots:
     dependencies:
       obliterator: 2.0.5
 
-  mongodb-connection-string-url@2.6.0:
-    dependencies:
-      '@types/whatwg-url': 8.2.2
-      whatwg-url: 11.0.0
-
   mongodb-connection-string-url@7.0.3:
     dependencies:
       '@types/whatwg-url': 13.0.0
       whatwg-url: 15.1.0
 
-  mongodb@4.17.2:
-    dependencies:
-      bson: 4.7.2
-      mongodb-connection-string-url: 2.6.0
-      socks: 2.8.10
-    optionalDependencies:
-      '@aws-sdk/credential-providers': 3.1141.0
-      '@mongodb-js/saslprep': 1.5.4
-
-  mongodb@7.9.1(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10):
+  mongodb@7.10.0(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10):
     dependencies:
       '@mongodb-js/saslprep': 1.5.4
       bson: 7.3.4
@@ -18387,13 +18338,13 @@ snapshots:
       jsonwebtoken: 9.0.3
       jwks-rsa: 2.1.5(supports-color@8.1.1)
       lodash-es: 4.18.1
-      mongodb: 4.17.2
+      mongodb: 7.10.0(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10)
       ot-json0: 1.1.0
       rich-text: 4.1.0
       sharedb: 8.0.0
       sharedb-access: 5.0.0(supports-color@8.1.1)
-      sharedb-milestone-mongo: 3.0.2(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10)
-      sharedb-mongo: 6.0.4(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10)
+      sharedb-milestone-mongo: 3.0.3(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10)
+      sharedb-mongo: 6.0.6(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10)
       ts-object-path: 0.1.2
       websocket-json-stream: 0.0.3
       ws: 8.23.1
@@ -18827,9 +18778,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  sharedb-milestone-mongo@3.0.2(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10):
+  sharedb-milestone-mongo@3.0.3(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10):
     dependencies:
-      mongodb: 7.9.1(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10)
+      mongodb: 7.10.0(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10)
       sharedb: 8.0.0
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
@@ -18840,9 +18791,9 @@ snapshots:
       - snappy
       - socks
 
-  sharedb-mongo@6.0.4(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10):
+  sharedb-mongo@6.0.6(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10):
     dependencies:
-      mongodb: 7.9.1(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10)
+      mongodb: 7.10.0(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10)
       sharedb: 8.0.0
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
@@ -19368,10 +19319,6 @@ snapshots:
 
   tr46@0.0.3: {}
 
-  tr46@3.0.0:
-    dependencies:
-      punycode: 2.3.1
-
   tr46@6.0.0:
     dependencies:
       punycode: 2.3.1
@@ -19717,8 +19664,6 @@ snapshots:
 
   webidl-conversions@3.0.1: {}
 
-  webidl-conversions@7.0.0: {}
-
   webidl-conversions@8.0.1: {}
 
   webpack-bundle-analyzer@5.4.0:
@@ -19890,11 +19835,6 @@ snapshots:
       iconv-lite: 0.6.3
 
   whatwg-mimetype@4.0.0: {}
-
-  whatwg-url@11.0.0:
-    dependencies:
-      tr46: 3.0.0
-      webidl-conversions: 7.0.0
 
   whatwg-url@15.1.0:
     dependencies:
