@@ -36,6 +36,10 @@ export interface DraftingEngineInfo {
   usesLlm: boolean;
   /** Whether the engine can draft more than one book in a single draft. */
   supportsMultipleBooks: boolean;
+  /** Whether the engine can denormalize quotations. */
+  supportsQuoteDenormalization: boolean;
+  /** Whether the engine trains a model, which the fast training developer option shortens. */
+  trainsModel: boolean;
   /**
    * The engine's name in English, shortened where it can be. It is shown where engine names are not localized: in
    * Serval admin tables, and wherever a developer engine is named, as only developers and testers make drafts with
@@ -54,6 +58,8 @@ export const SELECTABLE_DRAFTING_ENGINE_INFO: Record<SelectableDraftingEngine, S
   [DraftingEngine.Nmt]: {
     usesLlm: false,
     supportsMultipleBooks: true,
+    supportsQuoteDenormalization: true,
+    trainsModel: true,
     shortEnglishName: 'Core',
     text: {
       name: 'drafting_engine.name_nllb',
@@ -64,6 +70,8 @@ export const SELECTABLE_DRAFTING_ENGINE_INFO: Record<SelectableDraftingEngine, S
   [DraftingEngine.NmtWithLlmPostProcessing]: {
     usesLlm: true,
     supportsMultipleBooks: false,
+    supportsQuoteDenormalization: false,
+    trainsModel: true,
     shortEnglishName: 'Core with Options',
     text: {
       name: 'drafting_engine.name_nllb_llm',
@@ -74,6 +82,8 @@ export const SELECTABLE_DRAFTING_ENGINE_INFO: Record<SelectableDraftingEngine, S
   [DraftingEngine.Llm]: {
     usesLlm: true,
     supportsMultipleBooks: false,
+    supportsQuoteDenormalization: false,
+    trainsModel: false,
     shortEnglishName: 'Frontier',
     text: {
       name: 'drafting_engine.name_llm',
@@ -88,9 +98,17 @@ export const DRAFTING_ENGINE_INFO: Record<DraftingEngine, DraftingEngineInfo> = 
   [DraftingEngine.NmtWithFastTraining]: {
     usesLlm: false,
     supportsMultipleBooks: true,
+    supportsQuoteDenormalization: true,
+    trainsModel: true,
     shortEnglishName: 'Core (fast)'
   },
-  [DraftingEngine.Echo]: { usesLlm: false, supportsMultipleBooks: true, shortEnglishName: 'Echo' }
+  [DraftingEngine.Echo]: {
+    usesLlm: false,
+    supportsMultipleBooks: true,
+    supportsQuoteDenormalization: true,
+    trainsModel: false,
+    shortEnglishName: 'Echo'
+  }
 };
 
 export function isSelectableDraftingEngine(engine: DraftingEngine): engine is SelectableDraftingEngine {
@@ -140,4 +158,24 @@ export function draftingEngineAvailabilityOf(draftConfig: DraftConfig | undefine
 export function buildDraftingEngine(build: BuildDto | undefined): DraftingEngine | undefined {
   const reported: string | undefined = build?.additionalInfo?.translationEngineType;
   return Object.values(DraftingEngine).find(engine => engine === reported);
+}
+
+/** Short English names for the developer options the build was made with, such as "fast" for fast training. */
+export function buildDeveloperOptionNames(build: BuildDto | undefined): string[] {
+  const names: string[] = [];
+  if (build?.additionalInfo?.fastTraining === true) names.push('fast');
+  if (build?.additionalInfo?.useCheaperLlm === true) names.push('cheaper');
+  return names;
+}
+
+/**
+ * The short English name of the engine the build was made with, followed by any developer options it was made with,
+ * such as "Core with Options (fast, cheaper)". Undefined if the server did not report the engine.
+ */
+export function buildShortEnglishName(build: BuildDto | undefined): string | undefined {
+  const engine: DraftingEngine | undefined = buildDraftingEngine(build);
+  if (engine == null) return undefined;
+  const name: string = DRAFTING_ENGINE_INFO[engine].shortEnglishName;
+  const options: string[] = buildDeveloperOptionNames(build);
+  return options.length === 0 ? name : `${name} (${options.join(', ')})`;
 }

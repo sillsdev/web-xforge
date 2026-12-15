@@ -3065,8 +3065,12 @@ public class MachineApiServiceTests
                 },
             ],
         };
-        DraftingEngine? actual = MachineApiService.GetDraftingEngine(translationBuild);
-        Assert.That(actual, Is.EqualTo(DraftingEngine.NmtWithFastTraining));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(MachineApiService.GetDraftingEngine(translationBuild), Is.EqualTo(DraftingEngine.Nmt));
+            Assert.That(MachineApiService.IsFastTraining(translationBuild), Is.True);
+            Assert.That(MachineApiService.IsCheaperLlm(translationBuild), Is.False);
+        }
     }
 
     [Test]
@@ -3078,8 +3082,64 @@ public class MachineApiServiceTests
             Phases = [new Phase { Stage = PhaseStage.Train }],
             Options = new JObject { ["max_steps"] = 20 },
         };
-        DraftingEngine? actual = MachineApiService.GetDraftingEngine(translationBuild);
-        Assert.That(actual, Is.EqualTo(DraftingEngine.NmtWithFastTraining));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(MachineApiService.GetDraftingEngine(translationBuild), Is.EqualTo(DraftingEngine.Nmt));
+            Assert.That(MachineApiService.IsFastTraining(translationBuild), Is.True);
+        }
+    }
+
+    [Test]
+    public void GetDraftingEngine_NmtWithLlmPostProcessingAndDeveloperOptions()
+    {
+        var translationBuild = new TranslationBuild
+        {
+            EngineType = MachineProjectService.Nmt,
+            Phases = [new Phase { Stage = PhaseStage.Train, StepCount = MachineProjectService.FastTrainingSteps }],
+            Options = new JObject { ["post_edit_model"] = MachineProjectService.CheaperLlmModel },
+            PostEditingOptions = [new PostEditingOption { Model = "openai/gpt-example", Type = "general-review" }],
+        };
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                MachineApiService.GetDraftingEngine(translationBuild),
+                Is.EqualTo(DraftingEngine.NmtWithLlmPostProcessing)
+            );
+            Assert.That(MachineApiService.IsFastTraining(translationBuild), Is.True);
+            Assert.That(MachineApiService.IsCheaperLlm(translationBuild), Is.True);
+        }
+    }
+
+    [Test]
+    public void GetDraftingEngine_LlmWithCheaperLlm()
+    {
+        var translationBuild = new TranslationBuild
+        {
+            EngineType = MachineProjectService.Llm,
+            Options = new JObject { ["model"] = MachineProjectService.CheaperLlmModel, ["max_steps"] = 20 },
+        };
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(MachineApiService.GetDraftingEngine(translationBuild), Is.EqualTo(DraftingEngine.Llm));
+            Assert.That(MachineApiService.IsCheaperLlm(translationBuild), Is.True);
+            Assert.That(MachineApiService.IsFastTraining(translationBuild), Is.False);
+        }
+    }
+
+    [Test]
+    public void GetDraftingEngine_NmtWithoutDeveloperOptions()
+    {
+        var translationBuild = new TranslationBuild
+        {
+            EngineType = MachineProjectService.Nmt,
+            Phases = [new Phase { Stage = PhaseStage.Train, StepCount = 5000 }],
+            Options = new JObject { ["model"] = MachineProjectService.CheaperLlmModel },
+        };
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(MachineApiService.IsFastTraining(translationBuild), Is.False);
+            Assert.That(MachineApiService.IsCheaperLlm(translationBuild), Is.False);
+        }
     }
 
     [Test]
@@ -5174,7 +5234,6 @@ public class MachineApiServiceTests
 
     [TestCase(DraftingEngine.Echo)]
     [TestCase(DraftingEngine.Llm)]
-    [TestCase(DraftingEngine.NmtWithFastTraining)]
     public async Task StartPreTranslationBuildAsync_Success_AllowedDraftingEnginesConfigured(
         DraftingEngine draftingEngine
     )
@@ -5226,7 +5285,6 @@ public class MachineApiServiceTests
 
     [TestCase(DraftingEngine.Nmt)]
     [TestCase(DraftingEngine.Echo)]
-    [TestCase(DraftingEngine.NmtWithFastTraining)]
     public async Task StartPreTranslationBuildAsync_Success_AllowedDraftingEnginesNotConfigured(
         DraftingEngine draftingEngine
     )
@@ -5263,6 +5321,28 @@ public class MachineApiServiceTests
             env.Service.StartPreTranslationBuildAsync(
                 User01,
                 new BuildConfig { ProjectId = Project01, DraftingEngine = draftingEngine },
+                CancellationToken.None
+            )
+        );
+    }
+
+    [Test]
+    public async Task StartPreTranslationBuildAsync_DeveloperOptionsDoNotMakeAnEngineAvailable()
+    {
+        // Set up test environment
+        var env = new TestEnvironment();
+
+        // SUT
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            env.Service.StartPreTranslationBuildAsync(
+                User01,
+                new BuildConfig
+                {
+                    ProjectId = Project01,
+                    DraftingEngine = DraftingEngine.NmtWithLlmPostProcessing,
+                    FastTraining = true,
+                    UseCheaperLlm = true,
+                },
                 CancellationToken.None
             )
         );
@@ -5755,7 +5835,7 @@ public class MachineApiServiceTests
     }
 
     [Test]
-    public async Task StartPreTranslationBuildAsync_SavesFastTraining()
+    public async Task StartPreTranslationBuildAsync_SavesDeveloperOptions()
     {
         // Set up test environment
         var env = new TestEnvironment();
@@ -5766,7 +5846,13 @@ public class MachineApiServiceTests
         // SUT
         await env.Service.StartPreTranslationBuildAsync(
             User01,
-            new BuildConfig { ProjectId = Project02, DraftingEngine = DraftingEngine.NmtWithFastTraining },
+            new BuildConfig
+            {
+                ProjectId = Project02,
+                DraftingEngine = DraftingEngine.Nmt,
+                FastTraining = true,
+                UseCheaperLlm = true,
+            },
             CancellationToken.None
         );
 
@@ -5777,6 +5863,7 @@ public class MachineApiServiceTests
 
         project = env.Projects.Get(Project02);
         Assert.IsTrue(project.TranslateConfig.DraftConfig.FastTraining);
+        Assert.IsTrue(project.TranslateConfig.DraftConfig.UseCheaperLlm);
         Assert.IsFalse(project.TranslateConfig.DraftConfig.UseEcho);
     }
 

@@ -230,7 +230,7 @@
         <ng-container matColumnDef="draftingEngine">
           <th mat-header-cell *matHeaderCellDef>Engine</th>
           <td mat-cell *matCellDef="let row">
-            {{ row.draftingEngine != null ? draftingEngineInfo[row.draftingEngine].shortEnglishName : "-" }}
+            {{ row.draftingEngineName ?? "-" }}
           </td>
         </ng-container>
 

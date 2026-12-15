@@ -590,6 +590,8 @@ describe('NewDraftComponent', () => {
             trainingDataFiles: [],
             availableTrainingDataFiles: [],
             draftingEngine: DraftingEngine.Nmt,
+            fastTraining: false,
+            useCheaperLlm: false,
             sendEmailOnBuildFinished: false
           })
         )
@@ -621,6 +623,8 @@ describe('NewDraftComponent', () => {
             trainingDataFiles: [],
             availableTrainingDataFiles: [],
             draftingEngine: DraftingEngine.Nmt,
+            fastTraining: false,
+            useCheaperLlm: false,
             sendEmailOnBuildFinished: false
           })
         )
@@ -656,6 +660,8 @@ describe('NewDraftComponent', () => {
             trainingDataFiles: [],
             availableTrainingDataFiles: [],
             draftingEngine: DraftingEngine.Nmt,
+            fastTraining: false,
+            useCheaperLlm: false,
             sendEmailOnBuildFinished: false
           })
         )
@@ -806,6 +812,70 @@ describe('NewDraftComponent', () => {
 
       const [buildConfig] = capture(mockedDraftGenerationService.startBuildOrGetActiveBuild).last();
       expect(buildConfig.draftingEngine).toBe(DraftingEngine.NmtWithLlmPostProcessing);
+    }));
+
+    it('keeps the project engine when fast training is chosen', fakeAsync(() => {
+      const env = new TestEnvironment(testState, { draftingEngine: DraftingEngine.NmtWithLlmPostProcessing });
+      tick();
+      env.component.fastTraining = true;
+      env.component.logicHandler.selectDraftingBooks(['GEN']);
+
+      env.component.generateDraftClicked();
+      tick();
+
+      const [buildConfig] = capture(mockedDraftGenerationService.startBuildOrGetActiveBuild).last();
+      expect(buildConfig.draftingEngine).toBe(DraftingEngine.NmtWithLlmPostProcessing);
+      expect(buildConfig.fastTraining).toBeTrue();
+      expect(buildConfig.useCheaperLlm).toBeFalse();
+    }));
+
+    it('combines fast training and the cheaper LLM with the project engine', fakeAsync(() => {
+      const env = new TestEnvironment(testState, { draftingEngine: DraftingEngine.NmtWithLlmPostProcessing });
+      tick();
+      env.component.fastTraining = true;
+      env.component.useCheaperLlm = true;
+      env.component.logicHandler.selectDraftingBooks(['GEN']);
+
+      env.component.generateDraftClicked();
+      tick();
+
+      const [buildConfig] = capture(mockedDraftGenerationService.startBuildOrGetActiveBuild).last();
+      expect(buildConfig.draftingEngine).toBe(DraftingEngine.NmtWithLlmPostProcessing);
+      expect(buildConfig.fastTraining).toBeTrue();
+      expect(buildConfig.useCheaperLlm).toBeTrue();
+    }));
+
+    it('does not send developer options that do not apply to the engine', fakeAsync(() => {
+      const env = new TestEnvironment(testState, { draftingEngine: DraftingEngine.Llm });
+      tick();
+      env.component.fastTraining = true;
+      env.component.useCheaperLlm = true;
+      env.component.logicHandler.selectDraftingBooks(['GEN']);
+
+      env.component.generateDraftClicked();
+      tick();
+
+      const [buildConfig] = capture(mockedDraftGenerationService.startBuildOrGetActiveBuild).last();
+      expect(buildConfig.draftingEngine).toBe(DraftingEngine.Llm);
+      expect(buildConfig.fastTraining).toBeFalse();
+      expect(buildConfig.useCheaperLlm).toBeTrue();
+    }));
+
+    it('generates the draft with Echo, without the other developer options, when Echo is chosen', fakeAsync(() => {
+      const env = new TestEnvironment(testState, { draftingEngine: DraftingEngine.NmtWithLlmPostProcessing });
+      tick();
+      env.component.fastTraining = true;
+      env.component.useCheaperLlm = true;
+      env.component.useEcho = true;
+      env.component.logicHandler.selectDraftingBooks(['GEN']);
+
+      env.component.generateDraftClicked();
+      tick();
+
+      const [buildConfig] = capture(mockedDraftGenerationService.startBuildOrGetActiveBuild).last();
+      expect(buildConfig.draftingEngine).toBe(DraftingEngine.Echo);
+      expect(buildConfig.fastTraining).toBeFalse();
+      expect(buildConfig.useCheaperLlm).toBeFalse();
     }));
 
     it('does not allow several books to be drafted when a developer engine in place of the project engine when one is chosen', fakeAsync(() => {

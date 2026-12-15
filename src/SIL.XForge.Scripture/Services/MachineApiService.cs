@@ -3322,11 +3322,11 @@ public partial class MachineApiService(
         }
 
         // See if the drafting engine is available for the project.
-        // Echo and Fast Training are always allowed (as these are for developer testing).
+        // Echo is always allowed, as it is for developer testing. Developer options such as fast training do not change
+        // the engine, so they are not checked here.
         HashSet<string> availableDraftingEngines =
         [
             nameof(DraftingEngine.Echo),
-            nameof(DraftingEngine.NmtWithFastTraining),
             .. projectDoc.Data.TranslateConfig.DraftConfig.AvailableDraftingEngines ?? [nameof(DraftingEngine.Nmt)],
         ];
         if (!availableDraftingEngines.Contains(buildConfig.DraftingEngine.ToString()))
@@ -3529,10 +3529,8 @@ public partial class MachineApiService(
                 _listProjectScriptureRangeComparer
             );
             op.Set(pd => pd.TranslateConfig.DraftConfig.DraftInProgress, true);
-            op.Set(
-                p => p.TranslateConfig.DraftConfig.FastTraining,
-                buildConfig.DraftingEngine == DraftingEngine.NmtWithFastTraining
-            );
+            op.Set(p => p.TranslateConfig.DraftConfig.FastTraining, buildConfig.FastTraining);
+            op.Set(p => p.TranslateConfig.DraftConfig.UseCheaperLlm, buildConfig.UseCheaperLlm);
             op.Set(p => p.TranslateConfig.DraftConfig.SendEmailOnBuildFinished, buildConfig.SendEmailOnBuildFinished);
             op.Set(p => p.TranslateConfig.DraftConfig.UseEcho, buildConfig.DraftingEngine == DraftingEngine.Echo);
             if (!projectDoc.Data!.TranslateConfig.PreTranslate)
@@ -3775,22 +3773,53 @@ public partial class MachineApiService(
             engineType = MachineProjectService.Llm;
         }
 
-        int? trainedOnSteps = translationBuild.Phases?.FirstOrDefault(p => p.Stage == PhaseStage.Train)?.StepCount;
-        int? maxSteps = (translationBuild.Options as JObject)?["max_steps"] is JValue { Type: JTokenType.Integer } tags
-            ? tags.Value<int>()
-            : null;
-
         return engineType switch
         {
             MachineProjectService.Echo => DraftingEngine.Echo,
             MachineProjectService.Llm => DraftingEngine.Llm,
             MachineProjectService.Nmt when translationBuild.PostEditingOptions?.Count > 0 =>
                 DraftingEngine.NmtWithLlmPostProcessing,
-            MachineProjectService.Nmt when (trainedOnSteps ?? maxSteps) == MachineProjectService.FastTrainingSteps =>
-                DraftingEngine.NmtWithFastTraining,
             MachineProjectService.Nmt => DraftingEngine.Nmt,
             _ => null,
         };
+    }
+
+    /// <summary>
+    /// Gets whether the <see cref="TranslationBuild" /> was trained with the few steps of a fast training build.
+    /// </summary>
+    /// <param name="translationBuild">The build from Serval.</param>
+    /// <returns><c>true</c> if the build used fast training; otherwise, <c>false</c>.</returns>
+    internal static bool IsFastTraining(TranslationBuild translationBuild)
+    {
+        if (GetDraftingEngine(translationBuild) is not (DraftingEngine.Nmt or DraftingEngine.NmtWithLlmPostProcessing))
+        {
+            return false;
+        }
+
+        int? trainedOnSteps = translationBuild.Phases?.FirstOrDefault(p => p.Stage == PhaseStage.Train)?.StepCount;
+        int? maxSteps = (translationBuild.Options as JObject)?["max_steps"] is JValue { Type: JTokenType.Integer } tags
+            ? tags.Value<int>()
+            : null;
+        return (trainedOnSteps ?? maxSteps) == MachineProjectService.FastTrainingSteps;
+    }
+
+    /// <summary>
+    /// Gets whether the <see cref="TranslationBuild" /> was made with the cheaper LLM.
+    /// </summary>
+    /// <param name="translationBuild">The build from Serval.</param>
+    /// <returns><c>true</c> if the build used the cheaper LLM; otherwise, <c>false</c>.</returns>
+    internal static bool IsCheaperLlm(TranslationBuild translationBuild)
+    {
+        // The LLM engine takes its model from "model", while NMT with LLM post-processing takes it from
+        // "post_edit_model"
+        string? modelOption = GetDraftingEngine(translationBuild) switch
+        {
+            DraftingEngine.Llm => "model",
+            DraftingEngine.NmtWithLlmPostProcessing => "post_edit_model",
+            _ => null,
+        };
+        return modelOption is not null
+            && (string?)(translationBuild.Options as JObject)?[modelOption] == MachineProjectService.CheaperLlmModel;
     }
 
     /// <summary>
@@ -3837,6 +3866,8 @@ public partial class MachineApiService(
                 Step = translationBuild.Step,
                 TranslationEngineId = translationBuild.Engine.Id,
                 TranslationEngineType = GetDraftingEngine(translationBuild)?.ToString(),
+                FastTraining = IsFastTraining(translationBuild),
+                UseCheaperLlm = IsCheaperLlm(translationBuild),
             },
             DeploymentVersion = translationBuild.DeploymentVersion,
             ExecutionData =

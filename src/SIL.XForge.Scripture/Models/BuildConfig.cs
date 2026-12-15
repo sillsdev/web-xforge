@@ -60,9 +60,21 @@ public class BuildConfig
     /// <value><c>true</c> if we are performing a fast training build; otherwise, <c>false</c>.</value>
     /// <remarks>
     /// A fast training build will be very inaccurate. Only use this value if you are testing or debugging.
+    /// It applies to the engines that train a model (<see cref="DraftingEngine.Nmt"/> and
+    /// <see cref="DraftingEngine.NmtWithLlmPostProcessing"/>), and is ignored for the others.
     /// </remarks>
-    [Obsolete("Use DraftingEngine instead. Deprecated 2026-11.")]
     public bool FastTraining { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value that configures the Serval build to use a cheaper LLM than the one Serval would choose.
+    /// </summary>
+    /// <value><c>true</c> if the build uses the cheaper LLM; otherwise, <c>false</c>.</value>
+    /// <remarks>
+    /// Only use this value if you are testing or debugging. It applies to the engines that use an LLM
+    /// (<see cref="DraftingEngine.Llm"/> and <see cref="DraftingEngine.NmtWithLlmPostProcessing"/>), and is ignored
+    /// for the others.
+    /// </remarks>
+    public bool UseCheaperLlm { get; set; }
 
     /// <summary>
     /// Gets or sets a value that configures the Serval build to use the Echo translation engine

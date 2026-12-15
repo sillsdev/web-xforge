@@ -72,6 +72,10 @@ export interface ServalBuildAdditionalInfo {
   requestedByUserId?: string;
   canDenormalizeQuotes: boolean;
   translationEngineType?: string;
+  /** Whether the build was made with the fast training developer option. */
+  fastTraining?: boolean;
+  /** Whether the build was made with the cheaper LLM developer option. */
+  useCheaperLlm?: boolean;
 }
 
 /** Cost and token usage information for a Serval build. */

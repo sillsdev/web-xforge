@@ -55,26 +55,25 @@ public class BuildConfigJsonConverter : JsonConverter<BuildConfig>
             serializer.Serialize(writer, value.SendEmailOnBuildFinished);
         }
 
+        if (value.FastTraining)
+        {
+            writer.WritePropertyName(nameof(value.FastTraining));
+            serializer.Serialize(writer, value.FastTraining);
+        }
+
+        if (value.UseCheaperLlm)
+        {
+            writer.WritePropertyName(nameof(value.UseCheaperLlm));
+            serializer.Serialize(writer, value.UseCheaperLlm);
+        }
+
         writer.WritePropertyName(nameof(value.ProjectId));
         serializer.Serialize(writer, value.ProjectId);
 
         // Handle any parameters from older versions of Scripture Forge
 #pragma warning disable CS0618 // Type or member is obsolete
-        if (value.UseEcho)
-        {
-            writer.WritePropertyName(nameof(value.DraftingEngine));
-            serializer.Serialize(writer, nameof(DraftingEngine.Echo));
-        }
-        else if (value.FastTraining)
-        {
-            writer.WritePropertyName(nameof(value.DraftingEngine));
-            serializer.Serialize(writer, nameof(DraftingEngine.NmtWithFastTraining));
-        }
-        else
-        {
-            writer.WritePropertyName(nameof(value.DraftingEngine));
-            serializer.Serialize(writer, value.DraftingEngine.ToString());
-        }
+        writer.WritePropertyName(nameof(value.DraftingEngine));
+        serializer.Serialize(writer, value.UseEcho ? nameof(DraftingEngine.Echo) : value.DraftingEngine.ToString());
 #pragma warning restore CS0618 // Type or member is obsolete
 
         writer.WriteEndObject();
@@ -107,12 +106,14 @@ public class BuildConfigJsonConverter : JsonConverter<BuildConfig>
             buildConfig.FastTraining = false;
             buildConfig.DraftingEngine = DraftingEngine.Echo;
         }
-        else if (buildConfig.FastTraining)
-        {
-            buildConfig.FastTraining = false;
-            buildConfig.DraftingEngine = DraftingEngine.NmtWithFastTraining;
-        }
 #pragma warning restore CS0618 // Type or member is obsolete
+
+        // Clients from before fast training could be combined with an engine sent it as an engine of its own
+        if (buildConfig.DraftingEngine == DraftingEngine.NmtWithFastTraining)
+        {
+            buildConfig.FastTraining = true;
+            buildConfig.DraftingEngine = DraftingEngine.Nmt;
+        }
 
         return buildConfig;
     }

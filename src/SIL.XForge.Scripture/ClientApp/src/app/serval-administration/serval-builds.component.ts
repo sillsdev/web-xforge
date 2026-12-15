@@ -68,9 +68,9 @@ import { DisplayConfidenceComponent } from '../translate/draft-generation/build-
 import { DraftGenerationService } from '../translate/draft-generation/draft-generation.service';
 import { hasLowConfidence } from '../translate/draft-generation/draft-utils';
 import {
+  buildDeveloperOptionNames,
   buildDraftingEngine,
-  DRAFTING_ENGINE_INFO,
-  DraftingEngineInfo
+  buildShortEnglishName
 } from '../translate/draft-generation/drafting-engine/drafting-engine';
 import { BuildConfidencesExportService } from './build-confidences-export.service';
 import { DateRangePickerComponent, NormalizedDateRange } from './date-range-picker.component';
@@ -105,6 +105,10 @@ export interface ServalBuildRow {
   projectServalAdminUrl?: string;
   /** The engine the build's draft was generated with. Absent if there is no Serval build yet, or it was not reported. */
   draftingEngine?: DraftingEngine;
+  /** The engine's short English name, with any developer options the build was made with. */
+  draftingEngineName?: string;
+  /** The developer options the build was made with, such as "fast" for fast training. */
+  developerOptions?: string[];
   /** True if the build is not associable with any SF project currently in the database. */
   projectDeleted: boolean;
 }
@@ -225,7 +229,6 @@ export class ServalBuildsComponent extends DataLoadingComponent implements OnIni
 
   /** Help template access static methods. */
   protected ServalBuildsComponent = ServalBuildsComponent;
-  protected readonly draftingEngineInfo: Record<DraftingEngine, DraftingEngineInfo> = DRAFTING_ENGINE_INFO;
   protected DraftGenerationBuildStatus = DraftGenerationBuildStatus;
   protected columnsToDisplay: string[] = [
     'status',
@@ -684,6 +687,8 @@ export class ServalBuildsComponent extends DataLoadingComponent implements OnIni
         durationMs: durationMs,
         projectServalAdminUrl: projectLink,
         draftingEngine: draftingEngine,
+        draftingEngineName: buildShortEnglishName(report.build),
+        developerOptions: buildDeveloperOptionNames(report.build),
         projectDeleted: sfProjectId == null
       };
     });
@@ -1053,7 +1058,9 @@ export class ServalBuildsComponent extends DataLoadingComponent implements OnIni
     return rows.map((row: ServalBuildRow) => {
       const trainingBooksList = ServalBuildsComponent.formatProjectBooks(row.trainingBooks);
       const translationBooksList = ServalBuildsComponent.formatProjectBooks(row.translationBooks);
-      const draftingEngine = row.draftingEngine;
+      // The engine id, followed by any developer options, such as "NmtWithLlmPostProcessing+fast"
+      const draftingEngine: string | undefined =
+        row.draftingEngine == null ? undefined : [row.draftingEngine, ...(row.developerOptions ?? [])].join('+');
       const servalCreated: Date | undefined = row.report.timeline.servalCreated;
       const servalFinish: Date | undefined = row.report.timeline.servalFinished;
       // Use SF timestamps if available, with fallback to Serval timestamps

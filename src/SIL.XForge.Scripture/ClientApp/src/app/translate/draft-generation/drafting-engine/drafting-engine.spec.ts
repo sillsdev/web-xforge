@@ -2,6 +2,7 @@ import { DraftConfig, DraftingEngine } from 'realtime-server/lib/esm/scripturefo
 import { BuildDto } from '../../../machine-api/build-dto';
 import {
   buildDraftingEngine,
+  buildShortEnglishName,
   DEFAULT_DRAFTING_ENGINE_AVAILABILITY,
   DRAFTING_ENGINE_INFO,
   draftingEngineAvailabilityOf,
@@ -90,6 +91,25 @@ describe('drafting engine', () => {
     }
   });
 
+  describe('buildShortEnglishName', () => {
+    it('is the engine name alone for a build without developer options', () => {
+      expect(buildShortEnglishName(TestEnvironment.build('NmtWithLlmPostProcessing'))).toBe('Core with Options');
+    });
+
+    it('adds the developer options the build was made with', () => {
+      expect(buildShortEnglishName(TestEnvironment.build('Nmt', { fastTraining: true }))).toBe('Core (fast)');
+      expect(
+        buildShortEnglishName(
+          TestEnvironment.build('NmtWithLlmPostProcessing', { fastTraining: true, useCheaperLlm: true })
+        )
+      ).toBe('Core with Options (fast, cheaper)');
+    });
+
+    it('is undefined when the server did not report the engine', () => {
+      expect(buildShortEnglishName(TestEnvironment.build(undefined, { fastTraining: true }))).toBeUndefined();
+    });
+  });
+
   describe('buildDraftingEngine', () => {
     it('is the engine the server reported for the build', () => {
       expect(buildDraftingEngine(TestEnvironment.build('Llm'))).toBe(DraftingEngine.Llm);
@@ -105,7 +125,10 @@ describe('drafting engine', () => {
 
 /** Provides helpers for constructing test data for drafting engine tests. */
 class TestEnvironment {
-  static build(draftingEngine: string | undefined): BuildDto {
-    return { additionalInfo: { translationEngineType: draftingEngine } } as BuildDto;
+  static build(
+    draftingEngine: string | undefined,
+    developerOptions: { fastTraining?: boolean; useCheaperLlm?: boolean } = {}
+  ): BuildDto {
+    return { additionalInfo: { translationEngineType: draftingEngine, ...developerOptions } } as BuildDto;
   }
 }

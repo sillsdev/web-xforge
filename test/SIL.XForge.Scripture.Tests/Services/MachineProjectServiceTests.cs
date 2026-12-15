@@ -1671,13 +1671,13 @@ public class MachineProjectServiceTests
     }
 
     [Test]
-    public void GetTranslationBuildConfig_MergesFastTrainingConfiguration()
+    public void GetTranslationBuildConfig_MergesCheaperLlmConfiguration()
     {
         // Set up test environment
         var env = new TestEnvironment();
         var servalData = new ServalData();
-        const string servalConfig = """{"max_steps":35}""";
-        var buildConfig = new BuildConfig { DraftingEngine = DraftingEngine.NmtWithFastTraining };
+        const string servalConfig = """{"model":"openai/gpt-6.1-sol"}""";
+        var buildConfig = new BuildConfig { DraftingEngine = DraftingEngine.Llm, UseCheaperLlm = true };
 
         // SUT
         TranslationBuildConfig actual = env.Service.GetTranslationBuildConfig(
@@ -1686,7 +1686,55 @@ public class MachineProjectServiceTests
             buildConfig,
             corporaSyncInfo: []
         );
-        Assert.AreEqual(20, (int?)(actual.Options as JObject)?["max_steps"]);
+        Assert.AreEqual(MachineProjectService.CheaperLlmModel, (string?)(actual.Options as JObject)?["model"]);
+    }
+
+    [Test]
+    public void GetTranslationBuildConfig_MergesFastTrainingConfiguration()
+    {
+        // Set up test environment
+        var env = new TestEnvironment();
+        var servalData = new ServalData();
+        const string servalConfig = """{"max_steps":35}""";
+        var buildConfig = new BuildConfig { DraftingEngine = DraftingEngine.Nmt, FastTraining = true };
+
+        // SUT
+        TranslationBuildConfig actual = env.Service.GetTranslationBuildConfig(
+            servalData,
+            servalConfig,
+            buildConfig,
+            corporaSyncInfo: []
+        );
+        Assert.AreEqual(MachineProjectService.FastTrainingSteps, (int?)(actual.Options as JObject)?["max_steps"]);
+    }
+
+    [Test]
+    public void GetTranslationBuildConfig_MergesFastTrainingAndCheaperLlmWithLlmPostProcessing()
+    {
+        // Set up test environment
+        var env = new TestEnvironment();
+        var servalData = new ServalData();
+        const string servalConfig = """{"max_steps":35,"post_edit_model":"openai/gpt-6.1-sol"}""";
+        var buildConfig = new BuildConfig
+        {
+            DraftingEngine = DraftingEngine.NmtWithLlmPostProcessing,
+            FastTraining = true,
+            UseCheaperLlm = true,
+        };
+
+        // SUT
+        TranslationBuildConfig actual = env.Service.GetTranslationBuildConfig(
+            servalData,
+            servalConfig,
+            buildConfig,
+            corporaSyncInfo: []
+        );
+        Assert.AreEqual(MachineProjectService.FastTrainingSteps, (int?)(actual.Options as JObject)?["max_steps"]);
+        Assert.AreEqual(
+            MachineProjectService.CheaperLlmModel,
+            (string?)(actual.Options as JObject)?["post_edit_model"]
+        );
+        Assert.That(actual.PostEditingOptions, Is.Not.Empty);
     }
 
     [Test]
@@ -1799,7 +1847,94 @@ public class MachineProjectServiceTests
     }
 
     [Test]
+    public void GetTranslationBuildConfig_PassesCheaperLlmConfiguration()
+    {
+        // Set up test environment
+        var env = new TestEnvironment();
+        var servalData = new ServalData();
+        var buildConfig = new BuildConfig { DraftingEngine = DraftingEngine.Llm, UseCheaperLlm = true };
+
+        // SUT
+        TranslationBuildConfig actual = env.Service.GetTranslationBuildConfig(
+            servalData,
+            servalConfig: null,
+            buildConfig,
+            corporaSyncInfo: []
+        );
+        Assert.AreEqual(MachineProjectService.CheaperLlmModel, (string?)(actual.Options as JObject)?["model"]);
+    }
+
+    [Test]
     public void GetTranslationBuildConfig_PassesFastTrainingConfiguration()
+    {
+        // Set up test environment
+        var env = new TestEnvironment();
+        var servalData = new ServalData();
+        var buildConfig = new BuildConfig { DraftingEngine = DraftingEngine.Nmt, FastTraining = true };
+
+        // SUT
+        TranslationBuildConfig actual = env.Service.GetTranslationBuildConfig(
+            servalData,
+            servalConfig: null,
+            buildConfig,
+            corporaSyncInfo: []
+        );
+        Assert.AreEqual(MachineProjectService.FastTrainingSteps, (int?)(actual.Options as JObject)?["max_steps"]);
+    }
+
+    [Test]
+    public void GetTranslationBuildConfig_PassesCheaperLlmWithLlmPostProcessing()
+    {
+        // Set up test environment
+        var env = new TestEnvironment();
+        var servalData = new ServalData();
+        var buildConfig = new BuildConfig
+        {
+            DraftingEngine = DraftingEngine.NmtWithLlmPostProcessing,
+            UseCheaperLlm = true,
+        };
+
+        // SUT
+        TranslationBuildConfig actual = env.Service.GetTranslationBuildConfig(
+            servalData,
+            servalConfig: null,
+            buildConfig,
+            corporaSyncInfo: []
+        );
+        Assert.IsNull((actual.Options as JObject)?["max_steps"]);
+        Assert.AreEqual(
+            MachineProjectService.CheaperLlmModel,
+            (string?)(actual.Options as JObject)?["post_edit_model"]
+        );
+        Assert.That(actual.PostEditingOptions, Is.Not.Empty);
+    }
+
+    [Test]
+    public void GetTranslationBuildConfig_PassesFastTrainingWithLlmPostProcessing()
+    {
+        // Set up test environment
+        var env = new TestEnvironment();
+        var servalData = new ServalData();
+        var buildConfig = new BuildConfig
+        {
+            DraftingEngine = DraftingEngine.NmtWithLlmPostProcessing,
+            FastTraining = true,
+        };
+
+        // SUT
+        TranslationBuildConfig actual = env.Service.GetTranslationBuildConfig(
+            servalData,
+            servalConfig: null,
+            buildConfig,
+            corporaSyncInfo: []
+        );
+        Assert.AreEqual(MachineProjectService.FastTrainingSteps, (int?)(actual.Options as JObject)?["max_steps"]);
+        Assert.IsNull((actual.Options as JObject)?["post_edit_model"]);
+        Assert.That(actual.PostEditingOptions, Is.Not.Empty);
+    }
+
+    [Test]
+    public void GetTranslationBuildConfig_PassesLegacyNmtWithFastTraining()
     {
         // Set up test environment
         var env = new TestEnvironment();
@@ -1813,7 +1948,47 @@ public class MachineProjectServiceTests
             buildConfig,
             corporaSyncInfo: []
         );
-        Assert.AreEqual(20, (int?)(actual.Options as JObject)?["max_steps"]);
+        Assert.AreEqual(MachineProjectService.FastTrainingSteps, (int?)(actual.Options as JObject)?["max_steps"]);
+        Assert.That(actual.PostEditingOptions, Is.Null.Or.Empty);
+    }
+
+    [TestCase(DraftingEngine.Echo)]
+    [TestCase(DraftingEngine.Llm)]
+    public void GetTranslationBuildConfig_IgnoresFastTrainingForEnginesThatDoNotTrain(DraftingEngine draftingEngine)
+    {
+        // Set up test environment
+        var env = new TestEnvironment();
+        var servalData = new ServalData();
+        var buildConfig = new BuildConfig { DraftingEngine = draftingEngine, FastTraining = true };
+
+        // SUT
+        TranslationBuildConfig actual = env.Service.GetTranslationBuildConfig(
+            servalData,
+            servalConfig: null,
+            buildConfig,
+            corporaSyncInfo: []
+        );
+        Assert.IsNull((actual.Options as JObject)?["max_steps"]);
+    }
+
+    [TestCase(DraftingEngine.Echo)]
+    [TestCase(DraftingEngine.Nmt)]
+    public void GetTranslationBuildConfig_IgnoresCheaperLlmForEnginesWithoutLlm(DraftingEngine draftingEngine)
+    {
+        // Set up test environment
+        var env = new TestEnvironment();
+        var servalData = new ServalData();
+        var buildConfig = new BuildConfig { DraftingEngine = draftingEngine, UseCheaperLlm = true };
+
+        // SUT
+        TranslationBuildConfig actual = env.Service.GetTranslationBuildConfig(
+            servalData,
+            servalConfig: null,
+            buildConfig,
+            corporaSyncInfo: []
+        );
+        Assert.IsNull((actual.Options as JObject)?["model"]);
+        Assert.IsNull((actual.Options as JObject)?["post_edit_model"]);
     }
 
     [Test]

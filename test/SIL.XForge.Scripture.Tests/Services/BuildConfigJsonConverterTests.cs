@@ -69,16 +69,16 @@ public class BuildConfigJsonConverterTests
     }
 
     [Test]
-    [Obsolete]
-    public void WriteJson_Serializes_BuildConfigWithFastTraining()
+    public void WriteJson_Serializes_BuildConfigWithDeveloperOptions()
     {
         var converter = new BuildConfigJsonConverter();
         var writer = Substitute.For<JsonWriter>();
         var serializer = Substitute.For<JsonSerializer>();
         var buildConfig = new BuildConfig
         {
+            DraftingEngine = DraftingEngine.NmtWithLlmPostProcessing,
             FastTraining = true,
-            SendEmailOnBuildFinished = true,
+            UseCheaperLlm = true,
             ProjectId = Project01,
         };
 
@@ -86,13 +86,37 @@ public class BuildConfigJsonConverterTests
         converter.WriteJson(writer, buildConfig, serializer);
 
         writer.Received().WriteStartObject();
-        writer.Received().WritePropertyName(nameof(buildConfig.SendEmailOnBuildFinished));
-        serializer.Received().Serialize(writer, buildConfig.SendEmailOnBuildFinished);
+        writer.Received().WritePropertyName(nameof(buildConfig.FastTraining));
+        serializer.Received().Serialize(writer, buildConfig.FastTraining);
+        writer.Received().WritePropertyName(nameof(buildConfig.UseCheaperLlm));
+        serializer.Received().Serialize(writer, buildConfig.UseCheaperLlm);
         writer.Received().WritePropertyName(nameof(buildConfig.DraftingEngine));
-        serializer.Received().Serialize(writer, nameof(DraftingEngine.NmtWithFastTraining));
+        serializer.Received().Serialize(writer, nameof(DraftingEngine.NmtWithLlmPostProcessing));
         writer.Received().WritePropertyName(nameof(buildConfig.ProjectId));
         serializer.Received().Serialize(writer, buildConfig.ProjectId);
         writer.Received().WriteEndObject();
+    }
+
+    [Test]
+    public void WriteJson_ReadJson_RoundTrips_DeveloperOptionsWithEngine()
+    {
+        var buildConfig = new BuildConfig
+        {
+            DraftingEngine = DraftingEngine.NmtWithLlmPostProcessing,
+            FastTraining = true,
+            UseCheaperLlm = true,
+            ProjectId = Project01,
+        };
+
+        // SUT
+        string json = JsonConvert.SerializeObject(buildConfig);
+        BuildConfig? actual = JsonConvert.DeserializeObject<BuildConfig>(json);
+
+        Assert.IsNotNull(actual);
+        Assert.AreEqual(DraftingEngine.NmtWithLlmPostProcessing, actual!.DraftingEngine);
+        Assert.IsTrue(actual.FastTraining);
+        Assert.IsTrue(actual.UseCheaperLlm);
+        Assert.AreEqual(Project01, actual.ProjectId);
     }
 
     [Test]
@@ -112,6 +136,8 @@ public class BuildConfigJsonConverterTests
         writer.DidNotReceive().WritePropertyName(nameof(buildConfig.TrainingScriptureRanges));
         writer.DidNotReceive().WritePropertyName(nameof(buildConfig.TranslationScriptureRanges));
         writer.DidNotReceive().WritePropertyName(nameof(buildConfig.SendEmailOnBuildFinished));
+        writer.DidNotReceive().WritePropertyName(nameof(buildConfig.FastTraining));
+        writer.DidNotReceive().WritePropertyName(nameof(buildConfig.UseCheaperLlm));
         writer.Received().WritePropertyName(nameof(buildConfig.DraftingEngine));
         writer.Received().WritePropertyName(nameof(buildConfig.ProjectId));
         serializer.Received().Serialize(writer, buildConfig.ProjectId);
@@ -240,8 +266,7 @@ public class BuildConfigJsonConverterTests
     }
 
     [Test]
-    [Obsolete]
-    public void ReadJson_Deserializes_Legacy_FastTraining()
+    public void ReadJson_Deserializes_FastTrainingWithoutEngine()
     {
         var converter = new BuildConfigJsonConverter();
         const string jsonString = $$"""
@@ -260,10 +285,55 @@ public class BuildConfigJsonConverterTests
 
         Assert.IsNotNull(buildConfig);
         Assert.IsInstanceOf<BuildConfig>(buildConfig);
-        Assert.IsFalse(buildConfig!.FastTraining);
+        Assert.IsTrue(buildConfig!.FastTraining);
         Assert.IsTrue(buildConfig.SendEmailOnBuildFinished);
-        Assert.AreEqual(DraftingEngine.NmtWithFastTraining, buildConfig.DraftingEngine);
+        Assert.AreEqual(DraftingEngine.Nmt, buildConfig.DraftingEngine);
         Assert.AreEqual(Project01, buildConfig.ProjectId);
+    }
+
+    [Test]
+    public void ReadJson_Deserializes_FastTrainingWithEngine()
+    {
+        var converter = new BuildConfigJsonConverter();
+        const string jsonString = $$"""
+            {
+            "{{nameof(BuildConfig.ProjectId)}}":"{{Project01}}",
+            "{{nameof(BuildConfig.DraftingEngine)}}":"{{nameof(DraftingEngine.NmtWithLlmPostProcessing)}}",
+            "{{nameof(BuildConfig.FastTraining)}}":true
+            }
+            """;
+        using var stringReader = new StringReader(jsonString);
+        using var reader = new JsonTextReader(stringReader);
+        var serializer = new JsonSerializer();
+
+        // SUT
+        var buildConfig = converter.ReadJson(reader, typeof(BuildConfig), null, false, serializer);
+
+        Assert.IsNotNull(buildConfig);
+        Assert.IsTrue(buildConfig!.FastTraining);
+        Assert.AreEqual(DraftingEngine.NmtWithLlmPostProcessing, buildConfig.DraftingEngine);
+    }
+
+    [Test]
+    public void ReadJson_Deserializes_Legacy_NmtWithFastTraining()
+    {
+        var converter = new BuildConfigJsonConverter();
+        const string jsonString = $$"""
+            {
+            "{{nameof(BuildConfig.ProjectId)}}":"{{Project01}}",
+            "{{nameof(BuildConfig.DraftingEngine)}}":"{{nameof(DraftingEngine.NmtWithFastTraining)}}"
+            }
+            """;
+        using var stringReader = new StringReader(jsonString);
+        using var reader = new JsonTextReader(stringReader);
+        var serializer = new JsonSerializer();
+
+        // SUT
+        var buildConfig = converter.ReadJson(reader, typeof(BuildConfig), null, false, serializer);
+
+        Assert.IsNotNull(buildConfig);
+        Assert.IsTrue(buildConfig!.FastTraining);
+        Assert.AreEqual(DraftingEngine.Nmt, buildConfig.DraftingEngine);
     }
 
     [Test]

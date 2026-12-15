@@ -19,6 +19,10 @@ export interface BuildConfig {
   translationScriptureRanges: ProjectScriptureRange[];
   sendEmailOnBuildFinished: boolean;
   draftingEngine?: DraftingEngine;
+  /** A developer option to train with few steps, which is quick but inaccurate. Ignored by engines that do not train. */
+  fastTraining?: boolean;
+  /** A developer option to use a cheaper LLM than Serval would choose. Ignored by engines that do not use an LLM. */
+  useCheaperLlm?: boolean;
 }
 
 /** The outcome of a request to start a draft build. */

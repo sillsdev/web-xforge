@@ -1574,6 +1574,23 @@ describe('ServalBuildsComponent', () => {
       const rows = env.component['buildRows']([report]);
 
       expect(rows[0].draftingEngine).toBe(DraftingEngine.NmtWithLlmPostProcessing);
+      expect(rows[0].draftingEngineName).toBe('Core with Options');
+    });
+
+    it('reports the developer options the build was made with, alongside the engine', () => {
+      const env = new TestEnvironment();
+      const report: ServalBuildReportDto = env.createReport();
+      report.build!.additionalInfo!.translationEngineType = DraftingEngine.NmtWithLlmPostProcessing;
+      report.build!.additionalInfo!.fastTraining = true;
+      report.build!.additionalInfo!.useCheaperLlm = true;
+
+      // SUT
+      const rows = env.component['buildRows']([report]);
+      const spreadsheetRows: SpreadsheetRow[] = ServalBuildsComponent['createSpreadsheetRows'](rows);
+
+      expect(rows[0].draftingEngine).toBe(DraftingEngine.NmtWithLlmPostProcessing);
+      expect(rows[0].draftingEngineName).toBe('Core with Options (fast, cheaper)');
+      expect(spreadsheetRows[0].draftingEngine).toBe('NmtWithLlmPostProcessing+fast+cheaper');
     });
 
     it('reports no engine when the server does not say, or when there is no Serval build yet', () => {

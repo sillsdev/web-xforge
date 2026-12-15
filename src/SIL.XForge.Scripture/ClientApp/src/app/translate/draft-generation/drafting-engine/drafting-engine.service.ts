@@ -4,7 +4,9 @@ import { ActivatedProjectService } from 'xforge-common/activated-project.service
 import { I18nService } from 'xforge-common/i18n.service';
 import { BuildDto } from '../../../machine-api/build-dto';
 import {
+  buildDeveloperOptionNames,
   buildDraftingEngine,
+  buildShortEnglishName,
   DRAFTING_ENGINE_INFO,
   DraftingEngineAvailability,
   draftingEngineAvailabilityOf,
@@ -32,9 +34,19 @@ export class DraftingEngineService {
     return this.availability.selectedEngine;
   }
 
-  /** Returns a value indicating whether the selected engine support per-chapter drafting. */
+  /** Returns a value indicating whether the selected engine supports per-chapter drafting. */
   get selectedEngineSupportsPerChapterDrafting(): boolean {
     return this.availability.selectedEngine === DraftingEngine.Llm;
+  }
+
+  /** Returns a value indicating whether the selected engine uses an LLM */
+  get selectedEngineUsesLlm(): boolean {
+    return SELECTABLE_DRAFTING_ENGINE_INFO[this.selectedEngine].usesLlm;
+  }
+
+  /** Whether the selected engine trains a model, so that the fast training developer option applies to it. */
+  get selectedEngineTrainsModel(): boolean {
+    return SELECTABLE_DRAFTING_ENGINE_INFO[this.selectedEngine].trainsModel;
   }
 
   /** How the project's selected engine is described to the project's users. */
@@ -55,6 +67,12 @@ export class DraftingEngineService {
     return `/projects/${this.activatedProject.projectId ?? ''}/draft-generation/translation-engine`;
   }
 
+  buildSupportsQuoteDenormalization(build: BuildDto | undefined): boolean {
+    const engine: DraftingEngine | undefined = buildDraftingEngine(build);
+    if (engine == null) return true;
+    return DRAFTING_ENGINE_INFO[engine].supportsQuoteDenormalization;
+  }
+
   /**
    * Whether users of the project should be told that a draft is, or was, generated with the given engine. A project
    * that has only ever had the default engine has nothing to distinguish, so its users are not told about engines.
@@ -65,13 +83,15 @@ export class DraftingEngineService {
 
   /**
    * The name of the engine a build's draft was generated with, or undefined if the server did not report the engine
-   * or users should not be told (see shouldShow). A developer engine is always named, in English, so that developers
-   * and testers can see that a draft was made with one. End users cannot make drafts with those engines.
+   * or users should not be told (see shouldShow). A draft made with a developer engine or a developer option is always
+   * named, in English, so that developers and testers can see how it was made. End users cannot make those drafts.
    */
   nameForBuild(build: BuildDto | undefined): string | undefined {
     const engine: DraftingEngine | undefined = buildDraftingEngine(build);
     if (engine == null) return undefined;
-    if (!isSelectableDraftingEngine(engine)) return DRAFTING_ENGINE_INFO[engine].shortEnglishName;
+    if (!isSelectableDraftingEngine(engine) || buildDeveloperOptionNames(build).length > 0) {
+      return buildShortEnglishName(build);
+    }
     if (!this.shouldShow(engine)) return undefined;
     return this.i18n.translateStatic(SELECTABLE_DRAFTING_ENGINE_INFO[engine].text.name);
   }

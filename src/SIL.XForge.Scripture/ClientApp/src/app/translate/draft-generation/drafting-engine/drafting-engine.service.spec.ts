@@ -65,6 +65,54 @@ describe('DraftingEngineService', () => {
     });
   });
 
+  describe('selectedEngineUsesLlm', () => {
+    it('is false for NMT', () => {
+      const env = new TestEnvironment({ draftingEngine: DraftingEngine.Nmt });
+
+      expect(env.service.selectedEngineUsesLlm).toBeFalse();
+    });
+
+    it('is true for NMT+LLM', () => {
+      const env = new TestEnvironment({
+        availableDraftingEngines: [DraftingEngine.NmtWithLlmPostProcessing],
+        draftingEngine: DraftingEngine.NmtWithLlmPostProcessing
+      });
+
+      expect(env.service.selectedEngine).toBe(DraftingEngine.NmtWithLlmPostProcessing);
+      expect(env.service.selectedEngineUsesLlm).toBeTrue();
+    });
+
+    it('is true for LLM', () => {
+      const env = new TestEnvironment({
+        availableDraftingEngines: [DraftingEngine.Llm],
+        draftingEngine: DraftingEngine.Llm
+      });
+
+      expect(env.service.selectedEngineUsesLlm).toBeTrue();
+    });
+  });
+
+  describe('selectedEngineTrainsModel', () => {
+    it('is true for the engines that train a model', () => {
+      expect(new TestEnvironment({ draftingEngine: DraftingEngine.Nmt }).service.selectedEngineTrainsModel).toBeTrue();
+      expect(
+        new TestEnvironment({
+          availableDraftingEngines: [DraftingEngine.NmtWithLlmPostProcessing],
+          draftingEngine: DraftingEngine.NmtWithLlmPostProcessing
+        }).service.selectedEngineTrainsModel
+      ).toBeTrue();
+    });
+
+    it('is false for LLM', () => {
+      const env = new TestEnvironment({
+        availableDraftingEngines: [DraftingEngine.Llm],
+        draftingEngine: DraftingEngine.Llm
+      });
+
+      expect(env.service.selectedEngineTrainsModel).toBeFalse();
+    });
+  });
+
   describe('shouldShow', () => {
     it('is false for the default engine of a project that has no other engine', () => {
       const env = new TestEnvironment({});
@@ -113,6 +161,20 @@ describe('DraftingEngineService', () => {
       expect(env.service.nameForBuild(TestEnvironment.build('NmtWithFastTraining'))).toBe('Core (fast)');
     });
 
+    it('names a build made with developer options in English, with the options, whatever engines the project has', () => {
+      const env = new TestEnvironment({});
+
+      expect(env.service.nameForBuild(TestEnvironment.build('Nmt', { fastTraining: true }))).toBe('Core (fast)');
+      expect(env.service.nameForBuild(TestEnvironment.build('Llm', { useCheaperLlm: true }))).toBe(
+        'Frontier (cheaper)'
+      );
+      expect(
+        env.service.nameForBuild(
+          TestEnvironment.build('NmtWithLlmPostProcessing', { fastTraining: true, useCheaperLlm: true })
+        )
+      ).toBe('Core with Options (fast, cheaper)');
+    });
+
     it('is undefined when the server did not report the engine', () => {
       const env = new TestEnvironment({ availableDraftingEngines: [DraftingEngine.Nmt, DraftingEngine.Llm] });
 
@@ -141,7 +203,10 @@ class TestEnvironment {
     this.service = new DraftingEngineService(instance(mockedActivatedProjectService), instance(mockedI18nService));
   }
 
-  static build(draftingEngine: string | undefined): BuildDto {
-    return { additionalInfo: { translationEngineType: draftingEngine } } as BuildDto;
+  static build(
+    draftingEngine: string | undefined,
+    developerOptions: { fastTraining?: boolean; useCheaperLlm?: boolean } = {}
+  ): BuildDto {
+    return { additionalInfo: { translationEngineType: draftingEngine, ...developerOptions } } as BuildDto;
   }
 }

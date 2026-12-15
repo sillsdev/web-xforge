@@ -20,6 +20,16 @@ public class ServalBuildAdditionalInfo
     public HashSet<string> TrainingDataFileIds { get; init; } = [];
     public string TranslationEngineId { get; init; } = string.Empty;
     public string? TranslationEngineType { get; init; }
+
+    /// <summary>
+    /// Whether the build was made with the fast training developer option. See <see cref="BuildConfig.FastTraining"/>.
+    /// </summary>
+    public bool FastTraining { get; init; }
+
+    /// <summary>
+    /// Whether the build was made with the cheaper LLM developer option. See <see cref="BuildConfig.UseCheaperLlm"/>.
+    /// </summary>
+    public bool UseCheaperLlm { get; init; }
     public HashSet<ProjectScriptureRange> TranslationScriptureRanges { get; init; } = [];
     public bool CanDenormalizeQuotes { get; init; }
 }

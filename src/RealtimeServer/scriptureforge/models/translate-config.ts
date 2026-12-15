@@ -62,6 +62,10 @@ export enum DraftingEngine {
   Echo = 'Echo',
   Llm = 'Llm',
   Nmt = 'Nmt',
+  /**
+   * Sent by clients from before fast training could be combined with an engine. The server reads it as Nmt with fast
+   * training.
+   */
   NmtWithFastTraining = 'NmtWithFastTraining',
   NmtWithLlmPostProcessing = 'NmtWithLlmPostProcessing'
 }
@@ -76,6 +80,7 @@ export interface DraftConfig {
   lastSelectedTranslationScriptureRanges?: ProjectScriptureRange[];
   fastTraining?: boolean;
   useEcho?: boolean;
+  useCheaperLlm?: boolean;
   servalConfig?: string;
   usfmConfig?: DraftUsfmConfig;
   sendEmailOnBuildFinished?: boolean;

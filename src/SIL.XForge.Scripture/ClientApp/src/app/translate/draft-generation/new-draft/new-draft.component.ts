@@ -75,24 +75,24 @@ const PAGES_BY_ORDER = [
   templateUrl: './new-draft.component.html',
   styleUrls: ['./new-draft.component.scss'],
   imports: [
-    MatProgressSpinner,
+    BookMultiSelectComponent,
+    CommonModule,
     ConfirmSourcesComponent,
     CopyrightBannerComponent,
+    DraftPendingUpdatesComponent,
+    FormsModule,
+    L10nNumberPipe,
     MatButtonModule,
     MatCardModule,
     MatCheckboxModule,
-    MatIconModule,
-    BookMultiSelectComponent,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
+    MatProgressSpinner,
     NoticeComponent,
-    DraftPendingUpdatesComponent,
-    FormsModule,
-    TranslocoModule,
+    RouterLink,
     TranslocoMarkupModule,
-    CommonModule,
-    L10nNumberPipe,
-    RouterLink
+    TranslocoModule
   ]
 })
 export class NewDraftComponent {
@@ -114,6 +114,7 @@ export class NewDraftComponent {
 
   sendEmailOnBuildFinished: boolean = false;
   fastTraining: boolean = false;
+  useCheaperLlm: boolean = false;
   useEcho: boolean = false;
   readonly draftDurationHours = DRAFT_DURATION_HOURS;
   private isTrainingOptional: boolean = false;
@@ -195,6 +196,7 @@ export class NewDraftComponent {
     this.sendEmailOnBuildFinished = draftConfig?.sendEmailOnBuildFinished ?? false;
     if (this.featureFlags.showDeveloperTools.enabled) {
       this.fastTraining = draftConfig?.fastTraining ?? false;
+      this.useCheaperLlm = draftConfig?.useCheaperLlm ?? false;
       this.useEcho = draftConfig?.useEcho ?? false;
     }
 
@@ -537,6 +539,8 @@ export class NewDraftComponent {
         trainingDataFiles,
         availableTrainingDataFiles,
         draftingEngine: this.draftingEngine,
+        fastTraining: this.appliesFastTraining,
+        useCheaperLlm: this.appliesCheaperLlm,
         sendEmailOnBuildFinished: this.sendEmailOnBuildFinished
       };
 
@@ -989,11 +993,19 @@ export class NewDraftComponent {
 
   // Section: Translation engine
 
-  /** The engine this draft will be generated with: the project's engine, unless a developer option replaces it. */
+  /** The engine this draft will be generated with: the project's engine, unless the Echo developer option replaces it. */
   private get draftingEngine(): DraftingEngine {
-    if (this.useEcho) return DraftingEngine.Echo;
-    if (this.fastTraining) return DraftingEngine.NmtWithFastTraining;
-    return this.draftingEngines.selectedEngine;
+    return this.useEcho ? DraftingEngine.Echo : this.draftingEngines.selectedEngine;
+  }
+
+  /** Whether the draft will be trained with few steps. The developer option only applies to engines that train. */
+  private get appliesFastTraining(): boolean {
+    return this.fastTraining && DRAFTING_ENGINE_INFO[this.draftingEngine].trainsModel;
+  }
+
+  /** Whether the draft will use the cheaper LLM. The developer option only applies to engines that use an LLM. */
+  private get appliesCheaperLlm(): boolean {
+    return this.useCheaperLlm && DRAFTING_ENGINE_INFO[this.draftingEngine].usesLlm;
   }
 
   /** Whether more books are selected for drafting than the engine can draft at once. */

@@ -77,6 +77,7 @@ public class MachineProjectService(
 
     // Build specific values
     internal const int FastTrainingSteps = 20;
+    internal const string CheaperLlmModel = "openai/gpt-6-luna";
 
     /// <summary>
     /// Executes <see cref="BuildProjectAsync"/>, and traps any errors during execution.
@@ -1037,10 +1038,34 @@ public class MachineProjectService(
         // Add the tags
         options = AddTags(options);
 
-        // If Fast Training is enabled, override the max_steps
-        if (buildConfig.DraftingEngine == DraftingEngine.NmtWithFastTraining)
+        // Apply the developer options. Each is ignored by engines it does not apply to, so they can be combined with
+        // each other and with any engine.
+        bool trainsModel =
+            buildConfig.DraftingEngine
+            is DraftingEngine.Nmt
+                or DraftingEngine.NmtWithFastTraining
+                or DraftingEngine.NmtWithLlmPostProcessing;
+        if (
+            trainsModel
+            && (buildConfig.FastTraining || buildConfig.DraftingEngine == DraftingEngine.NmtWithFastTraining)
+        )
         {
             options["max_steps"] = FastTrainingSteps;
+        }
+
+        if (buildConfig.UseCheaperLlm)
+        {
+            // The LLM engine takes its model from "model", while NMT with LLM post-processing takes it from
+            // "post_edit_model"
+            switch (buildConfig.DraftingEngine)
+            {
+                case DraftingEngine.Llm:
+                    options["model"] = CheaperLlmModel;
+                    break;
+                case DraftingEngine.NmtWithLlmPostProcessing:
+                    options["post_edit_model"] = CheaperLlmModel;
+                    break;
+            }
         }
 
         string? targetProjectId = corporaSyncInfo
@@ -1112,8 +1137,9 @@ public class MachineProjectService(
         };
 
         // Handle LLM configuration
-        // We do not specify the model, as Serval will choose the best, and the serval admin can override via the build
-        // options "model": "model/name-goes-here" for LLM and "post_edit_model": "model/name-goes-here" for NMT+LLM
+        // Unless the cheaper LLM developer option is used, we do not specify the model, as Serval will choose the best,
+        // and the serval admin can override via the build options "model": "model/name-goes-here" for LLM and
+        // "post_edit_model": "model/name-goes-here" for NMT+LLM
         if (buildConfig.DraftingEngine == DraftingEngine.NmtWithLlmPostProcessing)
         {
             translationBuildConfig.PostEditingOptions = [new PostEditingOptionConfig { Type = "general-review" }];
