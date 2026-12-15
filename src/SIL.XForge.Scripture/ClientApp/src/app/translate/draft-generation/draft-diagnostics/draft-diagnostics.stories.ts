@@ -61,6 +61,29 @@ export const TooFewSegmentsSelectedForTraining: Story = {
   }
 };
 
+export const UnableToLocateParentProject: Story = {
+  args: {
+    build: {
+      executionData: {
+        diagnostics: [
+          {
+            code: ServalDiagnosticCode.UnableToLocateParentProject,
+            data: { parentProjectName: 'PARENT', daughterProjectName: 'DAUGHTER', monolingualCorpusId: 'abc123' }
+          } as Partial<ServalBuildDiagnostic>,
+          {
+            code: ServalDiagnosticCode.UnableToLocateParentProject,
+            data: { parentProjectName: 'PARENT', daughterProjectName: 'DAUGHTER', monolingualCorpusId: 'def456' }
+          } as Partial<ServalBuildDiagnostic>,
+          {
+            code: ServalDiagnosticCode.UnableToLocateParentProject,
+            data: { parentProjectName: 'PARENT2', daughterProjectName: 'DAUGHTER2' }
+          } as Partial<ServalBuildDiagnostic>
+        ]
+      } as BuildExecutionData
+    } as BuildDto
+  }
+};
+
 export const MultipleDiagnostics: Story = {
   args: {
     build: {

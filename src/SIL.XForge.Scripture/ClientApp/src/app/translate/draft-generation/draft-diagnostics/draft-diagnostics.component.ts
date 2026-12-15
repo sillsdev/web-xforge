@@ -35,6 +35,18 @@ export class DraftDiagnosticsComponent {
     );
   }
 
+  get unableToLocateParentProjects(): ServalBuildDiagnostic[] | undefined {
+    return this.build?.executionData?.diagnostics?.filter(
+      (d, i, arr) =>
+        d.code === ServalDiagnosticCode.UnableToLocateParentProject &&
+        arr.findIndex(
+          x =>
+            x.data.parentProjectName === d.data.parentProjectName &&
+            x.data.daughterProjectName === d.data.daughterProjectName
+        ) === i
+    );
+  }
+
   get lowConfidenceBookName(): string | undefined {
     const bookId: string | undefined = this.build?.executionData?.diagnostics?.find(
       d => d.code === ServalDiagnosticCode.LowConfidence
