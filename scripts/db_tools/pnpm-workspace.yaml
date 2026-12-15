@@ -1,2 +1,4 @@
 minimumReleaseAge: 10080 # 7 days
 minimumReleaseAgeExcludePrune: true
+overrides:
+  ws: 8.23.1
