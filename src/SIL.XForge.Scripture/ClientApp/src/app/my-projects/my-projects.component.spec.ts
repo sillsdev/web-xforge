@@ -291,6 +291,20 @@ describe('MyProjectsComponent', () => {
     // Not throwing an exception.
   }));
 
+  it('request Paratext credential update when the getProjects throws an unauthorized exception', fakeAsync(() => {
+    const env = new TestEnvironment();
+    when(mockedParatextService.getProjects()).thenReject(
+      new HttpErrorResponse({ status: HttpStatusCode.Unauthorized })
+    );
+    env.waitUntilLoaded();
+
+    // Trouble message is shown and a prompt to log in again is shown
+    expect(env.messageTroubleGettingPTProjectList.nativeElement.textContent).toContain(
+      'There was a problem getting the list of available Paratext projects'
+    );
+    verify(mockedAuthService.requestParatextCredentialUpdate()).once();
+  }));
+
   it('undefined result when fetching the list of PT projects to connect to is gracefully handled', fakeAsync(() => {
     const env = new TestEnvironment();
     // getProjects() may return undefined such as if the user is not logged into Paratext.

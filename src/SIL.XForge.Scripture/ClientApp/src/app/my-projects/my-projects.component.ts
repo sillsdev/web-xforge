@@ -11,6 +11,7 @@ import { TranslocoModule } from '@ngneat/transloco';
 import { isPTUser } from 'realtime-server/lib/esm/common/models/user';
 import { isResource } from 'realtime-server/lib/esm/scriptureforge/models/sf-project';
 import { Observable } from 'rxjs';
+import { AuthService } from 'xforge-common/auth.service';
 import { CommandError, CommandErrorCode } from 'xforge-common/command.service';
 import { en, I18nService } from 'xforge-common/i18n.service';
 import { UserDoc } from 'xforge-common/models/user-doc';
@@ -67,6 +68,7 @@ export class MyProjectsComponent implements OnInit {
   joiningProjects: string[] = [];
 
   constructor(
+    private readonly authService: AuthService,
     private readonly projectService: SFProjectService,
     private readonly userProjectsService: SFUserProjectsService,
     readonly paratextService: ParatextService,
@@ -188,6 +190,8 @@ export class MyProjectsComponent implements OnInit {
     } catch (err) {
       if (err instanceof HttpErrorResponse && err.status === HttpStatusCode.ServiceUnavailable) {
         this.errorMessage = 'failed_to_connect_to_pt_server';
+      } else if (err instanceof HttpErrorResponse && err.status === HttpStatusCode.Unauthorized) {
+        this.authService.requestParatextCredentialUpdate();
       }
       this.problemGettingPTProjects = true;
     } finally {

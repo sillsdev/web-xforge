@@ -1,3 +1,4 @@
+import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { SFProject } from 'realtime-server/lib/esm/scriptureforge/models/sf-project';
@@ -5,6 +6,7 @@ import { SFProjectRole } from 'realtime-server/lib/esm/scriptureforge/models/sf-
 import { createTestProject } from 'realtime-server/lib/esm/scriptureforge/models/sf-project-test-data';
 import { BehaviorSubject } from 'rxjs';
 import { anything, mock, verify, when } from 'ts-mockito';
+import { AuthService } from 'xforge-common/auth.service';
 import { OnlineStatusService } from 'xforge-common/online-status.service';
 import { provideTestOnlineStatus } from 'xforge-common/test-online-status-providers';
 import { TestOnlineStatusService } from 'xforge-common/test-online-status.service';
@@ -19,6 +21,7 @@ import { PermissionsService } from '../../../../core/permissions.service';
 import { SFProjectService } from '../../../../core/sf-project.service';
 import { EditorTabAddResourceDialogComponent } from './editor-tab-add-resource-dialog.component';
 
+const mockAuthService = mock(AuthService);
 const mockSFProjectService = mock(SFProjectService);
 const mockParatextService = mock(ParatextService);
 const mockMatDialogRef = mock(MatDialogRef);
@@ -30,6 +33,7 @@ describe('EditorTabAddResourceDialogComponent', () => {
     imports: [getTestTranslocoModule()],
     providers: [
       provideTestOnlineStatus(),
+      { provide: AuthService, useMock: mockAuthService },
       { provide: SFProjectService, useMock: mockSFProjectService },
       { provide: ParatextService, useMock: mockParatextService },
       { provide: PermissionsService, useMock: mockPermissionsService },
@@ -102,6 +106,30 @@ describe('EditorTabAddResourceDialogComponent', () => {
       tick();
       expect(env.component.projectLoadingFailed).toBe(true);
       expect(env.component.resourceLoadingFailed).toBe(true);
+    }));
+
+    it('should set error flags and request Paratext credential update once when getProjects or getResources throw an unauthorized exception', fakeAsync(() => {
+      const env = new TestEnvironment();
+      when(mockParatextService.getProjects()).thenReject(
+        new HttpErrorResponse({ status: HttpStatusCode.Unauthorized })
+      );
+      when(mockParatextService.getResources()).thenReject(
+        new HttpErrorResponse({ status: HttpStatusCode.Unauthorized })
+      );
+
+      // SUT
+      env.component['getProjectsAndResources']();
+      tick();
+      expect(env.component.projectLoadingFailed).toBe(true);
+      expect(env.component.resourceLoadingFailed).toBe(true);
+      verify(mockAuthService.requestParatextCredentialUpdate()).once();
+
+      // SUT 2
+      env.component['getProjectsAndResources']();
+      tick();
+      expect(env.component.projectLoadingFailed).toBe(true);
+      expect(env.component.resourceLoadingFailed).toBe(true);
+      verify(mockAuthService.requestParatextCredentialUpdate()).once();
     }));
   });
 
