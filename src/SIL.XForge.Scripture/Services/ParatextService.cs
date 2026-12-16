@@ -2743,10 +2743,11 @@ public class ParatextService : DisposableBase, IParatextService
                     HasUserRoleChanged = hasUserRoleChanged,
                     HasUpdate = hasUpdate,
                     Role = role,
+                    ParentParatextId = correspondingSfProject?.TranslateConfig.BaseProject?.ParatextId,
                 }
             );
         }
-        return paratextProjects.OrderBy(project => project.Name, StringComparer.InvariantCulture).ToArray();
+        return [.. paratextProjects.OrderBy(project => project.Name, StringComparer.InvariantCulture)];
     }
 
     private bool TryGetProject(

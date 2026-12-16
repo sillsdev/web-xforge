@@ -32,6 +32,7 @@
     @if (page === "pending_updates") {
       <app-draft-pending-updates
         [pendingProjects]="pendingProjects"
+        [missingParentProjects]="missingParentProjects"
         (continue)="onPendingUpdatesComplete($event)"
       ></app-draft-pending-updates>
     } @else if (page === "preface") {
