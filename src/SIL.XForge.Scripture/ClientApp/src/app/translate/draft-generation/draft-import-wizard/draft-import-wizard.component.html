@@ -179,15 +179,20 @@
             ></app-display-confidence>
           }
           <div class="button-strip">
-            <button matButton="outlined" matStepperPrevious [disabled]="isImporting">
+            <button
+              matButton="outlined"
+              data-test-id="step-3-back"
+              (click)="backFromConnected()"
+              [disabled]="isImporting"
+            >
               <mat-icon>chevron_{{ i18n.backwardDirectionWord }}</mat-icon>
               {{ t("back") }}
             </button>
             <button
               matButton="filled"
-              matStepperNext
               color="primary"
               data-test-id="step-3-next"
+              (click)="advanceFromConnection()"
               [disabled]="!isAppOnline || isImporting"
             >
               {{ showBookSelection || showOverwriteConfirmation ? t("next") : t("import") }}
