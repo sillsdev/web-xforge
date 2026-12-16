@@ -86,6 +86,11 @@ public class ParatextProject
     public string Role { get; init; } = string.Empty;
 
     /// <summary>
+    /// The Parent project's PT identifier on Paratext servers.
+    /// </summary>
+    public string? ParentParatextId { get; init; }
+
+    /// <summary>
     /// A descriptive string of object's properties, for debugging.
     /// </summary>
     /// <returns>
@@ -112,6 +117,7 @@ public class ParatextProject
                 HasUserRoleChanged.ToString(),
                 HasUpdate.ToString(),
                 Role,
+                ParentParatextId,
             }
         )
         {

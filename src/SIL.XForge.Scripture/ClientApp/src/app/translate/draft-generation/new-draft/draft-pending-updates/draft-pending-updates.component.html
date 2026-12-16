@@ -12,7 +12,9 @@
       @for (row of rows; track row.projectId) {
         <div class="pending-project-row">
           <div class="row-main">
-            <span class="project-name">{{ row.name }}</span>
+            <span class="project-name">
+              {{ row.name }}
+            </span>
             <span class="row-status">
               <!-- A syncing row shows nothing here; the compact progress bar below the row shows the activity. -->
               @if (row.syncState === "synced") {
@@ -25,7 +27,11 @@
                   <span class="cant-sync"><mat-icon>warning</mat-icon>{{ t("cant_sync") }}</span>
                 }
               } @else if (row.syncState === "pending") {
-                @if (row.canSync) {
+                @if (!row.connected) {
+                  <button mat-stroked-button (click)="connectProjectAsync(row)" [disabled]="!isOnline">
+                    {{ t("connect") }}
+                  </button>
+                } @else if (row.canSync) {
                   <button mat-stroked-button (click)="syncProject(row)" [disabled]="!isOnline">
                     <mat-icon>sync</mat-icon>{{ t("sync") }}
                   </button>
@@ -56,7 +62,7 @@
 
     <div class="pending-actions">
       @if (showSyncAll) {
-        <button mat-flat-button color="primary" (click)="syncAll()">
+        <button mat-flat-button color="primary" (click)="syncAllAsync()">
           <mat-icon>sync</mat-icon>{{ t("sync_all") }}
         </button>
       }

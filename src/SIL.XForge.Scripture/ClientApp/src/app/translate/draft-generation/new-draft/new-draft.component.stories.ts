@@ -37,6 +37,7 @@ import { NewDraftComponent } from './new-draft.component';
 // Project IDs used throughout the stories.
 const TARGET_ID = 'target-project-id';
 const DRAFT_SOURCE_ID = 'draft-source-1-id';
+const PARENT_PARATEXT_ID = 'parent-paratext-id';
 const TRAINING_SOURCE_ID = 'training-source-1-id';
 
 // Books available in each project. GEN is the interesting case: the source has all 50 chapters but the target only
@@ -83,6 +84,8 @@ interface StoryArgs {
   noAccess: boolean;
   /** An involved project has un-synced Paratext changes, so the sync interstitial is shown first. */
   hasPendingUpdates: boolean;
+  /** An involved project has an un-connected parent project, so the sync interstitial is shown first. */
+  hasMissingParentProjects: boolean;
   /** Never resolves project/progress loading, leaving the wizard on its loading spinner. */
   neverLoad: boolean;
 }
@@ -95,6 +98,7 @@ const defaultArgs: StoryArgs = {
   withCustomConfig: false,
   noAccess: false,
   hasPendingUpdates: false,
+  hasMissingParentProjects: false,
   neverLoad: false
 };
 
@@ -276,16 +280,38 @@ function setUpMocks(args: StoryArgs): void {
 
   when(mockedNllbLanguageService.isNllbLanguageAsync(anything())).thenResolve(false);
 
-  const pendingProjects = args.hasPendingUpdates
-    ? [
-        makeParatextProject({
-          projectId: DRAFT_SOURCE_ID,
-          shortName: 'DS1',
-          name: 'Spanish Draft Source',
-          hasUpdate: true
-        })
-      ]
-    : [];
+  const pendingProjects = [
+    ...(args.hasPendingUpdates
+      ? [
+          makeParatextProject({
+            projectId: DRAFT_SOURCE_ID,
+            shortName: 'DS1',
+            name: 'Spanish Draft Source',
+            hasUpdate: true
+          })
+        ]
+      : []),
+    ...(args.hasMissingParentProjects
+      ? [
+          makeParatextProject({
+            projectId: TRAINING_SOURCE_ID,
+            name: 'Reference Project',
+            shortName: 'RP1',
+            hasUpdate: false,
+            parentParatextId: PARENT_PARATEXT_ID
+          }),
+          makeParatextProject({
+            projectId: undefined,
+            name: undefined,
+            paratextId: PARENT_PARATEXT_ID,
+            shortName: 'PP1',
+            hasUpdate: false,
+            isConnectable: true,
+            isConnected: false
+          })
+        ]
+      : [])
+  ];
   when(mockedParatextService.getProjects()).thenResolve(pendingProjects);
 
   const files = args.withTrainingDataFiles
@@ -397,6 +423,29 @@ export const PendingUpdates: Story = {
   args: { hasPendingUpdates: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await canvas.findByText('DS1 - Spanish Draft Source');
+    // The continue-anyway action is always offered; the wizard's own step buttons are hidden here.
+    expect(canvas.queryByTestId('next-button')).toBeNull();
+  }
+};
+
+/** Pre-step interstitial: an involved project has an unconnected parent project. */
+export const MissingParentProjects: Story = {
+  args: { hasMissingParentProjects: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText('PP1');
+    // The continue-anyway action is always offered; the wizard's own step buttons are hidden here.
+    expect(canvas.queryByTestId('next-button')).toBeNull();
+  }
+};
+
+/** Pre-step interstitial: an involved project has an unconnected parent project. */
+export const MissingParentProjectsAndPendingUpdates: Story = {
+  args: { hasMissingParentProjects: true, hasPendingUpdates: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText('PP1');
     await canvas.findByText('DS1 - Spanish Draft Source');
     // The continue-anyway action is always offered; the wizard's own step buttons are hidden here.
     expect(canvas.queryByTestId('next-button')).toBeNull();

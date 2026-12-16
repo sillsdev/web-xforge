@@ -948,6 +948,38 @@ describe('NewDraftComponent', () => {
       expect(env.component.pendingProjects).toEqual([{ projectId: 'draft-source-1-id', name: 'DS1 - Draft Source 1' }]);
     }));
 
+    it('shows the pending-updates page for a parent project this is not connected', fakeAsync(() => {
+      const env = new TestEnvironment(testState, {
+        projects: [
+          makeParatextProject({
+            projectId: 'draft-source-1-id',
+            name: 'Draft Source 1',
+            shortName: 'DS1',
+            hasUpdate: false,
+            parentParatextId: 'parent-paratext-id'
+          }),
+          makeParatextProject({
+            projectId: undefined,
+            name: undefined,
+            paratextId: 'parent-paratext-id',
+            shortName: 'PP1',
+            hasUpdate: false,
+            isConnectable: true,
+            isConnected: false
+          })
+        ]
+      });
+      tick();
+
+      expect(env.component.page).toEqual('pending_updates');
+      expect(env.component.missingParentProjects).toEqual([
+        {
+          paratextId: 'parent-paratext-id',
+          name: 'PP1'
+        }
+      ]);
+    }));
+
     it('excludes projects that are not involved, not connected, or have no update', fakeAsync(() => {
       const env = new TestEnvironment(testState, {
         projects: [
