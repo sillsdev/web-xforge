@@ -152,8 +152,8 @@ describe('DraftDiagnosticsComponent', () => {
         env.fixture.nativeElement.querySelector('app-notice[data-test-id="unable-to-locate-parent-project"]')
       ).not.toBeNull();
       expect(env.component.tooFewSegmentsSelectedForTraining).toBeUndefined();
-      expect(env.component.unableToLocateParentProjects).not.toBeUndefined();
-      expect(env.component.unableToLocateParentProjects?.length).toBe(2);
+      expect(env.component.daughterProjectsWithMissingParentProjects).not.toBeUndefined();
+      expect(env.component.daughterProjectsWithMissingParentProjects?.length).toBe(2);
       expect(env.component.showLowConfidenceDiagnostic).toBeFalse();
     }));
   });

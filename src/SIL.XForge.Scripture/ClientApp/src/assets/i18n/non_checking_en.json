@@ -261,7 +261,7 @@
     },
     "pending_updates": {
       "heading": "Sync before drafting",
-      "body": "These projects have changes in Paratext that aren't reflected here yet. Drafting without syncing may reduce draft quality.",
+      "body": "These projects have data that has not been synchronized. Please connect or sync these projects for the best draft quality.",
       "checking_projects": "Checking project status...",
       "connect": "Connect",
       "offline_message": "Draft generation is not available offline.",

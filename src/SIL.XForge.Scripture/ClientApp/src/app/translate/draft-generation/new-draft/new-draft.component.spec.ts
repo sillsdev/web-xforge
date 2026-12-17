@@ -948,7 +948,7 @@ describe('NewDraftComponent', () => {
       expect(env.component.pendingProjects).toEqual([{ projectId: 'draft-source-1-id', name: 'DS1 - Draft Source 1' }]);
     }));
 
-    it('shows the pending-updates page for a parent project this is not connected', fakeAsync(() => {
+    it('shows the pending-updates page for a parent project that is not connected', fakeAsync(() => {
       const env = new TestEnvironment(testState, {
         projects: [
           makeParatextProject({

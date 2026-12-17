@@ -200,8 +200,10 @@ export class NewDraftComponent {
     }
 
     const projects = await projectsPromise;
-    if (projects != null) this.detectPendingUpdates(projects);
-    if (projects != null) this.detectMissingParentProjects(projects);
+    if (projects != null) {
+      this.detectPendingUpdates(projects);
+      this.detectMissingParentProjects(projects);
+    }
     if (this.pendingProjects.length > 0 || this.missingParentProjects.length > 0) {
       this.page = 'pending_updates';
     } else {
@@ -308,7 +310,7 @@ export class NewDraftComponent {
 
   private detectMissingParentProjects(projects: ParatextProject[]): void {
     const sources = this.logicHandler.sources;
-    const involvedIds = new Set([
+    const targetAndSourceProjectIds = new Set([
       this.initData!.projectId,
       ...(sources?.draftingSources.map(s => s.projectRef) ?? []),
       ...(sources?.trainingSources.map(s => s.projectRef) ?? [])
@@ -318,7 +320,7 @@ export class NewDraftComponent {
       .filter(
         p =>
           p.projectId != null &&
-          involvedIds.has(p.projectId) &&
+          targetAndSourceProjectIds.has(p.projectId) &&
           p.parentParatextId != null &&
           disconnectedParatextProjects.has(p.parentParatextId)
       )
@@ -330,14 +332,13 @@ export class NewDraftComponent {
 
   private detectPendingUpdates(projects: ParatextProject[]): void {
     const sources = this.logicHandler.sources;
-    const projectId = this.initData!.projectId;
-    const involvedIds = new Set([
-      projectId,
+    const targetAndSourceProjectIds = new Set([
+      this.initData!.projectId,
       ...(sources?.draftingSources.map(s => s.projectRef) ?? []),
       ...(sources?.trainingSources.map(s => s.projectRef) ?? [])
     ]);
     this.pendingProjects = projects
-      .filter(p => p.projectId != null && involvedIds.has(p.projectId) && p.isConnected && p.hasUpdate)
+      .filter(p => p.projectId != null && targetAndSourceProjectIds.has(p.projectId) && p.isConnected && p.hasUpdate)
       .map(p => ({ projectId: p.projectId!, name: projectLabel(p) }));
   }
 
@@ -376,13 +377,13 @@ export class NewDraftComponent {
     this.syncWatcherArmed = true;
 
     const sources = this.logicHandler.sources;
-    const involvedIds = new Set([
+    const targetAndSourceProjectIds = new Set([
       this.initData!.projectId,
       ...(sources?.draftingSources.map(s => s.projectRef) ?? []),
       ...(sources?.trainingSources.map(s => s.projectRef) ?? [])
     ]);
 
-    for (const projectId of involvedIds) {
+    for (const projectId of targetAndSourceProjectIds) {
       void this.watchProjectForSync(projectId);
     }
   }
