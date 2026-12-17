@@ -8,6 +8,15 @@
         "resolved": "10.1.1",
         "contentHash": "Lg2JYiBqHyVuCOO75Wqv3IW9Vr5YVmZ3/T0LYZpHzsG4I2CvHS5znRe8YvXokx3uJDv9bKjc44ypPEqDOR+hPA=="
       },
+      "EphemeralMongo": {
+        "type": "Direct",
+        "requested": "[3.2.0, )",
+        "resolved": "3.2.0",
+        "contentHash": "hpsTq0pfgNOs/qV6iUwWd9hXE9fuI7nerIK2qINpDhOUm2wvBciN9enDpayGtFXdfT+sNhlx8/kSU24zeJx9RA==",
+        "dependencies": {
+          "MongoDB.Driver": "3.3.0"
+        }
+      },
       "JunitXml.TestLogger": {
         "type": "Direct",
         "requested": "[8.1.0, )",
