@@ -1676,21 +1676,6 @@ public partial class MachineApiService(
                 })
             );
         }
-#pragma warning disable CS0612 // Type or member is obsolete
-        else if (translationBuild.ExecutionData?.Warnings is { Count: > 0 } warnings)
-#pragma warning restore CS0612 // Type or member is obsolete
-        {
-            // Serval problems: execution data warnings for builds earlier than Serval 1.20.
-            // These are only to be added if no diagnostic messages are present.
-            problems.AddRange(
-                warnings.Select(w => new BuildReportProblem
-                {
-                    Source = BuildReportProblemSource.Serval,
-                    Severity = BuildReportProblemSeverity.Warning,
-                    Message = w,
-                })
-            );
-        }
 
         return problems;
     }
@@ -3876,22 +3861,6 @@ public partial class MachineApiService(
                     Data = new Dictionary<string, object>(d.Data),
                     Message = d.Message,
                     Severity = (ServalDiagnosticSeverity)d.Severity,
-                })
-            );
-        }
-#pragma warning disable CS0612 // Type or member is obsolete
-        else if (executionData?.Warnings is { Count: > 0 } warnings)
-#pragma warning restore CS0612 // Type or member is obsolete
-        {
-            // Add the legacy warnings to the diagnostic messages, if there were no diagnostic messages
-            buildDto.ExecutionData?.Diagnostics.AddRange(
-                warnings.Select(w => new ServalBuildDiagnostic
-                {
-                    Category = "LEGACY",
-                    Code = "LEGACY-0001",
-                    Data = [],
-                    Message = w,
-                    Severity = ServalDiagnosticSeverity.Warn,
                 })
             );
         }
