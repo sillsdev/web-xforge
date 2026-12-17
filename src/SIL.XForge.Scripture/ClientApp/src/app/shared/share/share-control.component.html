@@ -2,7 +2,7 @@
   <h2>{{ t("invite_people") }}</h2>
   <p class="mat-hint">{{ t("invite_people_intro") }}</p>
   @if (!isAppOnline) {
-    <div class="offline-text">{{ t("share_not_available_offline") }}</div>
+    <app-notice class="offline-notice" type="error" icon="cloud_off">{{ t("share_not_available_offline") }}</app-notice>
   }
   <div class="invite-forms">
     @if (isLinkSharingEnabled) {

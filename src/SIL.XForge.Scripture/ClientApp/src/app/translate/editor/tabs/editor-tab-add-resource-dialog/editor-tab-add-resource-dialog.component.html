@@ -49,9 +49,9 @@
       </span>
     }
     @if (!appOnline) {
-      <span class="offline-text" id="offline-error">
-        {{ t("error_offline") }}
-      </span>
+      <app-notice id="offline-error" class="offline-notice" type="error" icon="cloud_off">{{
+        t("error_offline")
+      }}</app-notice>
     }
 
     @if (projectFetchFailed || syncFailed) {

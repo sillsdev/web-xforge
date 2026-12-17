@@ -2,7 +2,9 @@
   <div class="settings">
     <h1>{{ t("settings") }}</h1>
     @if (!isAppOnline) {
-      <span class="offline-text"> {{ t("connect_network_to_change_settings") }} </span>
+      <app-notice class="offline-notice" type="error" icon="cloud_off">{{
+        t("connect_network_to_change_settings")
+      }}</app-notice>
     } @else if (isServalAdminReadOnly) {
       <app-serval-admin-read-only-notice />
     }

@@ -7,7 +7,7 @@
   }
   <mat-dialog-content>
     @if (!isOnline) {
-      <span class="offline-text">{{ t("connect_to_edit_name") }}</span>
+      <app-notice class="offline-notice" type="error" icon="cloud_off">{{ t("connect_to_edit_name") }}</app-notice>
     }
     <form id="name-form">
       @if (data.isConfirmation) {
