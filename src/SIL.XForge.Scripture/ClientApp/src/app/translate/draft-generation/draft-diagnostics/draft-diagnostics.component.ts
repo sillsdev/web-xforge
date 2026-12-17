@@ -35,7 +35,7 @@ export class DraftDiagnosticsComponent {
     );
   }
 
-  get unableToLocateParentProjects(): ServalBuildDiagnostic[] | undefined {
+  get daughterProjectsWithMissingParentProjects(): ServalBuildDiagnostic[] | undefined {
     return this.build?.executionData?.diagnostics?.filter(
       (d, i, arr) =>
         d.code === ServalDiagnosticCode.UnableToLocateParentProject &&

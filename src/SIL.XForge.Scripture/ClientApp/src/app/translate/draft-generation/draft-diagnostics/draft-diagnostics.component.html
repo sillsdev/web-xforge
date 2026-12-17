@@ -16,9 +16,9 @@
         <a [href]="urlService.improvingDraftQuality" target="_blank">{{ t("learn_more") }}</a>
       </app-notice>
     }
-    @if (unableToLocateParentProjects != null) {
+    @if (daughterProjectsWithMissingParentProjects != null) {
       @for (
-        unableToLocateParentProject of unableToLocateParentProjects;
+        unableToLocateParentProject of daughterProjectsWithMissingParentProjects;
         track unableToLocateParentProject.data.parentProjectName
       ) {
         <app-notice type="warning" mode="fill-dark" data-test-id="unable-to-locate-parent-project">
