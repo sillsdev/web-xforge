@@ -929,9 +929,9 @@ class TestEnvironment {
   }
 
   get errorMessages(): string[] {
-    return Array.from(this.overlayContainerElement.querySelectorAll('mat-error, .error-text, .offline-text')).map(
-      node => (node.textContent || '').trim()
-    );
+    return Array.from(
+      this.overlayContainerElement.querySelectorAll('mat-error, .error-text, .offline-notice .notice-content')
+    ).map(node => (node.textContent || '').trim());
   }
 
   get importSelectedQuestionsButton(): HTMLButtonElement {

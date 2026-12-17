@@ -11,6 +11,7 @@ import { PermissionsService } from '../../../../core/permissions.service';
 import { SFProjectService } from '../../../../core/sf-project.service';
 import { SyncProgressComponent } from '../../../../sync/sync-progress/sync-progress.component';
 import { isSFProjectSyncing } from '../../../../sync/sync.component';
+import { NoticeComponent } from '../../../../shared/notice/notice.component';
 
 /** How long the "All synced" state lingers before auto-advancing, so the transition isn't jarring. */
 const AUTO_ADVANCE_DELAY_MS = 1500;
@@ -36,7 +37,7 @@ interface PendingProjectRow {
   selector: 'app-draft-pending-updates',
   templateUrl: './draft-pending-updates.component.html',
   styleUrls: ['./draft-pending-updates.component.scss'],
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinner, SyncProgressComponent, TranslocoModule]
+  imports: [MatButtonModule, MatIconModule, MatProgressSpinner, SyncProgressComponent, TranslocoModule, NoticeComponent]
 })
 export class DraftPendingUpdatesComponent implements OnInit {
   @Input() pendingProjects: { projectId: string; name: string }[] = [];

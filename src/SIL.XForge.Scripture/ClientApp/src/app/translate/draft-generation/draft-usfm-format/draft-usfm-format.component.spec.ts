@@ -447,7 +447,7 @@ class TestEnvironment {
   }
 
   get offlineMessage(): HTMLElement | null {
-    return this.fixture.nativeElement.querySelector('.offline-text');
+    return this.fixture.nativeElement.querySelector('.offline-notice');
   }
 
   get draftSourceWarning(): HTMLElement | null {

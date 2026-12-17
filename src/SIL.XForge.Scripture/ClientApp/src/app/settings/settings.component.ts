@@ -44,6 +44,7 @@ import { InfoComponent } from '../shared/info/info.component';
 import { ParatextAccountNoticeComponent } from '../shared/paratext-account-notice/paratext-account-notice.component';
 import { ServalAdminReadOnlyNoticeComponent } from '../shared/serval-admin-read-only-notice/serval-admin-read-only-notice.component';
 import { DeleteProjectDialogComponent } from './delete-project-dialog/delete-project-dialog.component';
+import { NoticeComponent } from '../shared/notice/notice.component';
 
 /** Allows user to configure high-level settings of how SF will use their Paratext project. */
 @Component({
@@ -69,7 +70,8 @@ import { DeleteProjectDialogComponent } from './delete-project-dialog/delete-pro
     RouterLinkDirective,
     MatCardActions,
     ParatextAccountNoticeComponent,
-    ServalAdminReadOnlyNoticeComponent
+    ServalAdminReadOnlyNoticeComponent,
+    NoticeComponent
   ]
 })
 export class SettingsComponent extends DataLoadingComponent implements OnInit {

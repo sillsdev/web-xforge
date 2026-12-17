@@ -67,6 +67,7 @@ import {
   ImportQuestionsConfirmationDialogData,
   ImportQuestionsConfirmationDialogResult
 } from './import-questions-confirmation-dialog/import-questions-confirmation-dialog.component';
+import { NoticeComponent } from '../../shared/notice/notice.component';
 
 export interface SourceQuestion {
   verseRef: VerseRef;
@@ -148,7 +149,8 @@ type DialogStatus =
     AsyncPipe,
     NgTemplateOutlet,
     MatSelect,
-    MatOption
+    MatOption,
+    NoticeComponent
   ]
 })
 export class ImportQuestionsDialogComponent implements OnDestroy {

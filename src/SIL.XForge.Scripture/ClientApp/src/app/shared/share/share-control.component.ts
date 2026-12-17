@@ -29,6 +29,7 @@ import { SF_DEFAULT_SHARE_ROLE, SF_DEFAULT_TRANSLATE_SHARE_ROLE } from '../../co
 import { SFProjectService } from '../../core/sf-project.service';
 import { ShareBaseComponent } from './share-base.component';
 import { ShareButtonComponent } from './share-button.component';
+import { NoticeComponent } from '../notice/notice.component';
 /** UI to share project access with new users, such as by sending an invitation email. */
 @Component({
   selector: 'app-share-control',
@@ -46,7 +47,8 @@ import { ShareButtonComponent } from './share-button.component';
     MatSelectTrigger,
     MatOption,
     MatButton,
-    ShareButtonComponent
+    ShareButtonComponent,
+    NoticeComponent
   ]
 })
 export class ShareControlComponent extends ShareBaseComponent {

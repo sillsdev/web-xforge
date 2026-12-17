@@ -38,7 +38,7 @@
         }
 
         @if (!isAppOnline) {
-          <app-notice type="error">{{ t("connect_to_the_internet") }}</app-notice>
+          <app-notice type="error" icon="cloud_off">{{ t("connect_to_the_internet") }}</app-notice>
         }
 
         @if (!canEditProject) {
