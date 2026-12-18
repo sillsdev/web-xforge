@@ -13,6 +13,7 @@ import { TextInfo } from 'realtime-server/lib/esm/scriptureforge/models/text-inf
 import * as RichText from 'rich-text';
 import { firstValueFrom, of } from 'rxjs';
 import { anything, instance, mock, spy, when } from 'ts-mockito';
+import { AuthService } from 'xforge-common/auth.service';
 import { DOCUMENT } from 'xforge-common/browser-globals';
 import { UserDoc } from 'xforge-common/models/user-doc';
 import { provideTestOnlineStatus } from 'xforge-common/test-online-status-providers';
@@ -38,7 +39,8 @@ describe('TextChooserDialogComponent', () => {
       provideTestRealtime(SF_TYPE_REGISTRY),
       { provide: DOCUMENT, useMock: mockedDocument },
       { provide: CookieService, useMock: mock(CookieService) },
-      { provide: UserService, useMock: mockedUserService }
+      { provide: UserService, useMock: mockedUserService },
+      { provide: AuthService, useMock: mock(AuthService) }
     ]
   }));
 

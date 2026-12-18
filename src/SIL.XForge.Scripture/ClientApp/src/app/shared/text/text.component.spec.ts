@@ -1,4 +1,4 @@
-import { Component, ViewChild } from '@angular/core';
+import { Component, NgZone, ViewChild } from '@angular/core';
 import { ComponentFixture, fakeAsync, flush, TestBed, tick } from '@angular/core/testing';
 import { TranslocoService } from '@ngneat/transloco';
 import { VerseRef } from '@sillsdev/scripture';
@@ -203,6 +203,37 @@ describe('TextComponent', () => {
     expect(env.component.placeholder).toEqual('text.permission_denied');
     verify(mockedProjectService.getText(anything())).never();
     expect(env.getSegment('verse_1_1')).toBeNull();
+  }));
+
+  it('runs the handlers for editor events in the Angular zone', fakeAsync(() => {
+    // ngx-quill emits its outputs from outside the Angular zone, so the template must bring the handlers back into it.
+    // Spy on the prototype so that onEditorCreated, which runs while the component is being set up, is covered too.
+    const handlers = ['onEditorCreated', 'onContentChanged', 'onSelectionChanged', 'toggleFocus'] as const;
+    const inAngularZone = new Map<string, boolean[]>(handlers.map(handler => [handler, []]));
+    for (const handler of handlers) {
+      const original = TextComponent.prototype[handler] as (...args: unknown[]) => unknown;
+      spyOn(TextComponent.prototype, handler).and.callFake(function (this: TextComponent, ...args: unknown[]) {
+        inAngularZone.get(handler)!.push(NgZone.isInAngularZone());
+        return original.apply(this, args);
+      } as any);
+    }
+    const env = new TestEnvironment();
+    env.id = env.matTextDocId;
+    env.waitForEditor();
+    expect(NgZone.isInAngularZone()).withContext('setup: test body is outside the zone').toBe(false);
+
+    const editor: Quill = env.component.editor!;
+    editor.setSelection(1, 0, 'user');
+    editor.insertText(1, 'x', 'user');
+    editor.blur();
+    tick();
+
+    for (const handler of handlers) {
+      expect(inAngularZone.get(handler)!.length).withContext(`${handler} was called`).toBeGreaterThan(0);
+      expect(inAngularZone.get(handler)!.every(inZone => inZone))
+        .withContext(`${handler} ran in the Angular zone`)
+        .toBe(true);
+    }
   }));
 
   it('placeholder uses specified placeholder input', fakeAsync(() => {
