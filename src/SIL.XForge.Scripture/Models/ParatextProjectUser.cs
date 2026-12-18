@@ -8,6 +8,7 @@ public record ParatextProjectUser
     /// <summary>
     /// The Scripture Forge User Identifier.
     /// </summary>
+    /// <remarks>Nullable. This will be null or empty if the user does not exist on SF.</remarks>
     public string? Id { get; set; }
 
     /// <summary>
