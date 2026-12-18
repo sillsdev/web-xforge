@@ -63,6 +63,11 @@ export class UserService {
     });
   }
 
+  /** Forgets the current project on this device only, leaving the user doc alone. */
+  clearLocalCurrentProjectId(): void {
+    this.localSettings.remove(CURRENT_PROJECT_ID_SETTING);
+  }
+
   /** Get currently-logged in user. */
   getCurrentUser(): Promise<UserDoc> {
     return this.get(this.currentUserId);
