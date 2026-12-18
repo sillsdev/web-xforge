@@ -15,7 +15,8 @@ import { TextData } from 'realtime-server/lib/esm/scriptureforge/models/text-dat
 import * as RichText from 'rich-text';
 import { firstValueFrom } from 'rxjs';
 import { LocalPresence } from 'sharedb/lib/sharedb';
-import { anything, instance, mock, verify, when } from 'ts-mockito';
+import { anything, instance, mock, resetCalls, verify, when } from 'ts-mockito';
+import { AuthService } from 'xforge-common/auth.service';
 import { DialogService } from 'xforge-common/dialog.service';
 import { MockConsole } from 'xforge-common/mock-console';
 import { UserDoc } from 'xforge-common/models/user-doc';
@@ -60,7 +61,8 @@ describe('TextComponent', () => {
       { provide: OnlineStatusService, useClass: TestOnlineStatusService },
       { provide: TranslocoService, useMock: mockedTranslocoService },
       { provide: UserService, useMock: mockedUserService },
-      { provide: DialogService, useMock: mockedDialogService }
+      { provide: DialogService, useMock: mockedDialogService },
+      { provide: AuthService, useMock: mock(AuthService) }
     ]
   }));
 
@@ -706,13 +708,15 @@ describe('TextComponent', () => {
       env.waitForEditor();
       const onSelectionChangedSpy = spyOn<any>(env.component, 'onSelectionChanged').and.callThrough();
       const localPresenceSubmitSpy = spyOn<any>(env.localPresenceDoc, 'submit').and.callThrough();
+      // Presence uses the user doc that the component already loaded
+      resetCalls(mockedUserService);
 
       env.component.editor?.setSelection(1, 1, 'user');
 
       tick();
       expect(onSelectionChangedSpy).toHaveBeenCalledTimes(1);
       expect(localPresenceSubmitSpy).toHaveBeenCalledTimes(1);
-      verify(mockedUserService.getCurrentUser()).once();
+      verify(mockedUserService.getCurrentUser()).never();
     }));
 
     it('should not update presence if offline', fakeAsync(() => {
@@ -745,20 +749,21 @@ describe('TextComponent', () => {
       env.waitForEditor();
       const onSelectionChangedSpy = spyOn<any>(env.component, 'onSelectionChanged').and.callThrough();
       const localPresenceSubmitSpy = spyOn<any>(env.localPresenceDoc, 'submit').and.callThrough();
+      resetCalls(mockedUserService);
 
       env.component.onSelectionChanged({ index: 0, length: 0 });
 
       tick();
       expect(onSelectionChangedSpy).toHaveBeenCalledTimes(1);
       expect(localPresenceSubmitSpy).toHaveBeenCalledTimes(1);
-      verify(mockedUserService.getCurrentUser()).once();
+      verify(mockedUserService.getCurrentUser()).never();
 
       env.component.onSelectionChanged(null as unknown as QuillRange);
 
       tick();
       expect(onSelectionChangedSpy).toHaveBeenCalledTimes(2);
       expect(localPresenceSubmitSpy).toHaveBeenCalledTimes(2);
-      verify(mockedUserService.getCurrentUser()).once();
+      verify(mockedUserService.getCurrentUser()).never();
     }));
 
     it('should use "Anonymous" when the displayName is undefined', fakeAsync(() => {
@@ -775,11 +780,12 @@ describe('TextComponent', () => {
       env.fixture.detectChanges();
       env.id = new TextDocId('project01', 40, 1);
       env.waitForEditor();
+      resetCalls(mockedUserService);
 
       env.component.onSelectionChanged({ index: 0, length: 0 });
 
       tick();
-      verify(mockedUserService.getCurrentUser()).once();
+      verify(mockedUserService.getCurrentUser()).never();
       verify(mockedTranslocoService.translate('editor.anonymous')).once();
       expect().nothing();
     }));

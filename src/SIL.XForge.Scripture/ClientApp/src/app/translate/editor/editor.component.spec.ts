@@ -3771,6 +3771,10 @@ describe('EditorComponent', () => {
       }));
 
       it('should add a resource tab if it does not match the source', fakeAsync(() => {
+        when(mockedSFProjectService.getProfile('resource01')).thenResolve({
+          id: 'resource01',
+          data: createTestProjectProfile()
+        } as SFProjectProfileDoc);
         const env = new TestEnvironment();
         env.setupProject({
           translateConfig: {

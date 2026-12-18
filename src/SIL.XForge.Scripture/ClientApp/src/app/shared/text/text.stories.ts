@@ -11,6 +11,7 @@ import * as RichText from 'rich-text';
 import { of } from 'rxjs';
 import { expect, waitFor } from 'storybook/test';
 import { anything, instance, mock, when } from 'ts-mockito';
+import { AuthService } from 'xforge-common/auth.service';
 import { UserDoc } from 'xforge-common/models/user-doc';
 import { OnlineStatusService } from 'xforge-common/online-status.service';
 import { provideTestRealtime } from 'xforge-common/test-realtime-providers';
@@ -132,7 +133,8 @@ const meta: Meta<TextComponent> = {
         provideAppInitializer(seedRealtimeData),
         { provide: SFProjectService, useValue: instance(mockedProjectService) },
         { provide: UserService, useValue: instance(mockedUserService) },
-        { provide: OnlineStatusService, useValue: instance(mockedOnlineStatusService) }
+        { provide: OnlineStatusService, useValue: instance(mockedOnlineStatusService) },
+        { provide: AuthService, useValue: instance(mock(AuthService)) }
       ]
     }),
     moduleMetadata({ imports: [TextComponent] })

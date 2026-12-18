@@ -38,11 +38,11 @@ import { OnlineStatusService } from 'xforge-common/online-status.service';
 import { UserService } from 'xforge-common/user.service';
 import { quietTakeUntilDestroyed } from 'xforge-common/util/rxjs-util';
 import { getBrowserEngine, objectId } from 'xforge-common/utils';
-import { environment } from '../../../environments/environment';
 import { isString } from '../../../type-utils';
 import { NoteThreadIcon } from '../../core/models/note-thread-doc';
 import { SFProjectProfileDoc } from '../../core/models/sf-project-profile-doc';
 import { TextDoc, TextDocId } from '../../core/models/text-doc';
+import { PermissionsService } from '../../core/permissions.service';
 import { SFProjectService } from '../../core/sf-project.service';
 import { TextDocService } from '../../core/text-doc.service';
 import { LynxInsightEditorObjectsComponent } from '../../translate/editor/lynx/insights/lynx-insight-editor-objects/lynx-insight-editor-objects.component';
@@ -310,7 +310,6 @@ export class TextComponent implements AfterViewInit, OnDestroy {
   private _placeholder?: string;
   private project?: SFProjectProfile;
   private currentUserDoc?: UserDoc;
-  private readonly currentUserDocPromise: Promise<UserDoc>;
   private readonly cursorColorStorageKey = 'cursor_color';
   private isDestroyed: boolean = false;
   private localPresenceChannel?: LocalPresence<PresenceData>;
@@ -337,6 +336,7 @@ export class TextComponent implements AfterViewInit, OnDestroy {
     readonly viewModel: TextViewModel,
     private readonly textDocService: TextDocService,
     private readonly quillFormatRegistry: QuillFormatRegistryService,
+    private readonly permissionsService: PermissionsService,
     private readonly ngZone: NgZone,
     @Inject(DOCUMENT) private document: Document,
     @Inject(WINDOW) private window: Window
@@ -348,8 +348,7 @@ export class TextComponent implements AfterViewInit, OnDestroy {
       localStorage.setItem(this.cursorColorStorageKey, localCursorColor);
     }
     this.cursorColor = localCursorColor;
-    this.currentUserDocPromise = this.userService.getCurrentUser();
-    void this.currentUserDocPromise.then((userDoc: UserDoc) => {
+    void this.userService.getCurrentUser().then((userDoc: UserDoc) => {
       this.currentUserDoc = userDoc;
       this.currentUserDoc.changes$
         .pipe(quietTakeUntilDestroyed(this.destroyRef, { logWarnings: false }))
@@ -1139,7 +1138,8 @@ export class TextComponent implements AfterViewInit, OnDestroy {
     if (this.id == null) throw new Error('Invalid state. id is null.');
     const id: TextDocId = this.id;
     this.project = undefined;
-    if (!(await this.isUserOnProject(id.projectId))) {
+    // Waits for the current user doc, which may not have loaded yet when ngx-quill emits onEditorCreated
+    if (!(await this.permissionsService.isUserOnProject(id.projectId))) {
       this.loadingState = 'permission-denied';
       return false;
     }
@@ -2067,21 +2067,12 @@ export class TextComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  /**
-   * Waits for the current user doc, because callers can run before it has loaded (e.g. from onEditorCreated, which
-   * ngx-quill emits as soon as the editor exists).
-   */
-  private async isUserOnProject(projectId: string): Promise<boolean> {
-    const userDoc: UserDoc = await this.currentUserDocPromise;
-    return userDoc.data?.sites[environment.siteId]?.projects.includes(projectId) ?? false;
-  }
-
   private async setLangFromText(): Promise<void> {
     if (this.id == null) {
       return;
     }
     const projectId: string = this.id.projectId;
-    if (!(await this.isUserOnProject(projectId))) {
+    if (!(await this.permissionsService.isUserOnProject(projectId))) {
       return;
     }
     const project = (await this.projectService.getProfile(projectId)).data;
