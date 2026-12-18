@@ -10,6 +10,11 @@ import { RealtimeServer } from '../realtime-server';
  */
 export abstract class DocService<T = any> {
   readonly schemaVersion: number;
+  /**
+   * RealtimeServer may refuse to catch a client's doc up with ops from a version older than this many days (loading
+   * many old ops can use up the server's memory). The client gets the doc's current snapshot instead.
+   */
+  readonly catchUpMaxAgeDays: number = 128;
   protected server?: RealtimeServer;
   private readonly migrations = new Map<number, MigrationConstructor>();
 

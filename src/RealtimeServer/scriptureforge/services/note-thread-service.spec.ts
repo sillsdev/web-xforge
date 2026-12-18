@@ -18,6 +18,7 @@ import {
   fetchSnapshotByTimestamp,
   flushPromises,
   hasDoc,
+  OpCollectionDB,
   submitJson0Op
 } from '../../common/utils/test-utils';
 import { Note } from '../models/note';
@@ -375,7 +376,7 @@ class TestEnvironment {
 
   constructor() {
     this.service = new NoteThreadService();
-    const ShareDBMingoType = ShareDBMingo.extendMemoryDB(ShareDB.MemoryDB);
+    const ShareDBMingoType = OpCollectionDB(ShareDBMingo.extendMemoryDB(ShareDB.MemoryDB));
     this.db = new ShareDBMingoType();
     this.server = new RealtimeServer(
       'TEST',

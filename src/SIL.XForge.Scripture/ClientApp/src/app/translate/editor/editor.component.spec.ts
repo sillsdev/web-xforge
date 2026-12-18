@@ -57,6 +57,7 @@ import { ActivatedProjectService } from 'xforge-common/activated-project.service
 import { AuthService } from 'xforge-common/auth.service';
 import { BugsnagService } from 'xforge-common/bugsnag.service';
 import { GenericDialogComponent, GenericDialogOptions } from 'xforge-common/generic-dialog/generic-dialog.component';
+import { MemoryRealtimeDocAdapter } from 'xforge-common/memory-realtime-remote-store';
 import { UserDoc } from 'xforge-common/models/user-doc';
 import { NoticeService } from 'xforge-common/notice.service';
 import { OnlineStatusService } from 'xforge-common/online-status.service';
@@ -3660,6 +3661,23 @@ describe('EditorComponent', () => {
         discardPeriodicTasks();
         env.dispose();
       }));
+
+      it('should remove the source tab when the project is replaced by its current snapshot, which has no source', fakeAsync(() => {
+        const env = new TestEnvironment();
+        env.wait();
+        env.breakpointObserver.emitObserveValue(false);
+        env.component['tabStateInitialized$'].next(true);
+        env.component['targetEditorLoaded$'].next();
+        env.wait();
+        expect(env.component.tabState.getTabGroup('source')?.tabs.map(tab => tab.type)).toEqual(['project-source']);
+
+        // SUT
+        env.replaceProjectWithSnapshotWithoutSource('project01');
+
+        expect(env.component.tabState.getTabGroup('source')?.tabs.map(tab => tab.type)).toEqual(['blank-tab']);
+        discardPeriodicTasks();
+        env.dispose();
+      }));
     });
 
     describe('initEditorTabs', () => {
@@ -4943,6 +4961,20 @@ class TestEnvironment {
     this.insertNoteFab.nativeElement.click();
     tick();
     this.fixture.detectChanges();
+  }
+
+  /**
+   * Simulates the project's data being replaced by its current snapshot, in which the source was removed, as when
+   * ShareDB client resubscribes the project after reconnecting and the server refuses to catch the project up: the data
+   * changes without a remote op.
+   */
+  replaceProjectWithSnapshotWithoutSource(projectId: string): void {
+    const adapter = this.getProjectDoc(projectId).adapter as MemoryRealtimeDocAdapter;
+    const data = cloneDeep(adapter.data);
+    delete data.translateConfig.source;
+    adapter.replaceWithSnapshotOnNextSubscribe(adapter.version + 1, data);
+    void adapter.subscribe();
+    this.wait();
   }
 
   /** Simulates an administrator removing the source project on the project settings page. */
