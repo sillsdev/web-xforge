@@ -26,6 +26,7 @@ public static class SFServiceCollectionExtensions
         services.AddSingleton<IInternetSharedRepositorySourceProvider, InternetSharedRepositorySourceProvider>();
         services.AddSingleton<ITransceleratorService, TransceleratorService>();
         services.AddSingleton<IOnboardingRequestService, OnboardingRequestService>();
+        services.AddSingleton<IManagingOrganizationReportService, ManagingOrganizationReportService>();
         services.AddSingleton<ISFRestClientFactory, SFDblRestClientFactory>();
         services.AddSingleton<IHgWrapper, HgWrapper>();
         services.AddSingleton<ISFProjectRights, SFProjectRights>();
