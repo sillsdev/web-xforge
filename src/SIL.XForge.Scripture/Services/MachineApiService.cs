@@ -3314,6 +3314,16 @@ public partial class MachineApiService(
             nameof(DraftingEngine.NmtWithFastTraining),
             .. projectDoc.Data.TranslateConfig.DraftConfig.AvailableDraftingEngines ?? [nameof(DraftingEngine.Nmt)],
         ];
+        if (availableDraftingEngines.Contains(nameof(DraftingEngine.Llm)))
+        {
+            availableDraftingEngines.Add(nameof(DraftingEngine.CheaperLlm));
+        }
+
+        if (availableDraftingEngines.Contains(nameof(DraftingEngine.NmtWithLlmPostProcessing)))
+        {
+            availableDraftingEngines.Add(nameof(DraftingEngine.NmtWithCheaperLlmPostProcessing));
+        }
+
         if (!availableDraftingEngines.Contains(buildConfig.DraftingEngine.ToString()))
         {
             throw new InvalidOperationException();
@@ -3517,6 +3527,11 @@ public partial class MachineApiService(
             op.Set(
                 p => p.TranslateConfig.DraftConfig.FastTraining,
                 buildConfig.DraftingEngine == DraftingEngine.NmtWithFastTraining
+            );
+            op.Set(
+                p => p.TranslateConfig.DraftConfig.UseCheaperLlm,
+                buildConfig.DraftingEngine == DraftingEngine.CheaperLlm
+                    || buildConfig.DraftingEngine == DraftingEngine.NmtWithCheaperLlmPostProcessing
             );
             op.Set(p => p.TranslateConfig.DraftConfig.SendEmailOnBuildFinished, buildConfig.SendEmailOnBuildFinished);
             op.Set(p => p.TranslateConfig.DraftConfig.UseEcho, buildConfig.DraftingEngine == DraftingEngine.Echo);
@@ -3764,11 +3779,18 @@ public partial class MachineApiService(
         int? maxSteps = (translationBuild.Options as JObject)?["max_steps"] is JValue { Type: JTokenType.Integer } tags
             ? tags.Value<int>()
             : null;
+        string? postEditModel = (string?)(translationBuild.Options as JObject)?["post_edit_model"];
+        string? model = (string?)(translationBuild.Options as JObject)?["model"];
 
         return engineType switch
         {
             MachineProjectService.Echo => DraftingEngine.Echo,
+            MachineProjectService.Llm when model == MachineProjectService.CheaperLlmModel => DraftingEngine.CheaperLlm,
             MachineProjectService.Llm => DraftingEngine.Llm,
+            MachineProjectService.Nmt
+                when translationBuild.PostEditingOptions?.Count > 0
+                    && postEditModel == MachineProjectService.CheaperLlmModel =>
+                DraftingEngine.NmtWithCheaperLlmPostProcessing,
             MachineProjectService.Nmt when translationBuild.PostEditingOptions?.Count > 0 =>
                 DraftingEngine.NmtWithLlmPostProcessing,
             MachineProjectService.Nmt when (trainedOnSteps ?? maxSteps) == MachineProjectService.FastTrainingSteps =>

@@ -254,6 +254,9 @@ export class SFProjectService extends ProjectService<SFProject> {
               fastTraining: {
                 bsonType: 'bool'
               },
+              useCheaperLlm: {
+                bsonType: 'bool'
+              },
               useEcho: {
                 bsonType: 'bool'
               },
