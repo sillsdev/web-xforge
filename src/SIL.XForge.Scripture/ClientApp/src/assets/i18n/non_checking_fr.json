@@ -357,6 +357,7 @@
     "connect_project": "Connecter le projet",
     "connect_to_project": "Connecter un projet",
     "connect_to_the_internet": "Connectez-vous à internet pour importer des ébauches",
+    "could_not_check_existing_text": "There was an error checking whether the project already has text in the chapters to import. Please try again.",
     "connect": "Connecter",
     "connected_to_project": "Connecter un projet",
     "connecting_to_project": "Connexion au projet en cours",
@@ -955,7 +956,7 @@
     "progress": "Avancement",
     "progress_not_available_offline": "L'état d'avancement de la traduction n'est pas disponible lorsque vous êtes hors connexion.",
     "translate_overview": "Vue d'ensemble de la traduction",
-    "translated_segments": "{{ translatedSegments }} segments sur {{ total }}"
+    "translated_verses": "{{ translatedVerses }} of {{ total }} verses"
   },
   "draft_signup": {
     "additional_comments_label": "Commentaires supplémentaires",
