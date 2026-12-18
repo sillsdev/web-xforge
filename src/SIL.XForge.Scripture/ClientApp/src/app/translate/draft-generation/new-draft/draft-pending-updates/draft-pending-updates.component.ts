@@ -16,7 +16,8 @@ import { isSFProjectSyncing } from '../../../../sync/sync.component';
 const AUTO_ADVANCE_DELAY_MS = 1500;
 
 interface PendingProjectRow {
-  projectId: string;
+  projectId?: string;
+  paratextId?: string;
   name: string;
   canSync: boolean;
   /** Undefined when the doc failed to load; the row is then read-only (canSync false, sync state unobservable). */
@@ -30,6 +31,7 @@ interface PendingProjectRow {
    * not trap the user).
    */
   userInitiated: boolean;
+  connected: boolean;
 }
 
 @Component({
@@ -40,6 +42,7 @@ interface PendingProjectRow {
 })
 export class DraftPendingUpdatesComponent implements OnInit {
   @Input() pendingProjects: { projectId: string; name: string }[] = [];
+  @Input() missingParentProjects: { paratextId: string; name: string }[] = [];
   /** Emits when the user leaves the pre-step, carrying the IDs of the projects that were synced in place (if any). */
   @Output() continue = new EventEmitter<string[]>();
 
@@ -91,13 +94,27 @@ export class DraftPendingUpdatesComponent implements OnInit {
         projectDoc,
         syncState: syncing ? 'syncing' : 'pending',
         wasSyncing: syncing,
-        userInitiated: false
+        userInitiated: false,
+        connected: true
       };
       this.rows.push(row);
       // Watch every row, not just ones the user syncs: a sync someone else starts (e.g. a project admin, possibly
       // at the user's request) must still update the row and unblock auto-advance when it brings the project up
       // to date.
       this.monitorSync(row);
+    }
+    for (const { paratextId, name } of this.missingParentProjects) {
+      const row: PendingProjectRow = {
+        paratextId,
+        name,
+        canSync: true,
+        projectDoc: undefined,
+        syncState: 'pending',
+        wasSyncing: false,
+        userInitiated: false,
+        connected: false
+      };
+      this.rows.push(row);
     }
     this.loading = false;
   }
@@ -149,8 +166,22 @@ export class DraftPendingUpdatesComponent implements OnInit {
     return this.onlineStatusService.isOnline;
   }
 
+  async connectProjectAsync(row: PendingProjectRow): Promise<void> {
+    if (!row.canSync || row.syncState === 'syncing' || row.paratextId == null || row.connected) return;
+    row.userInitiated = true;
+    row.syncState = 'syncing';
+    // Load the project or resource, creating it if it is not present
+    const projectId: string | undefined = await this.projectService.onlineCreateResourceProject(row.paratextId);
+    row.projectDoc = projectId != null ? await this.projectService.get(projectId) : undefined;
+    this.monitorSync(row);
+    this.projectService.onlineSync(projectId).catch(() => {
+      // Failure to even enqueue the sync (e.g. RPC/network error).
+      row.syncState = 'failed';
+    });
+  }
+
   syncProject(row: PendingProjectRow): void {
-    if (!row.canSync || row.syncState === 'syncing') return;
+    if (!row.canSync || row.syncState === 'syncing' || row.projectId == null || !row.connected) return;
     row.userInitiated = true;
     row.syncState = 'syncing';
     this.projectService.onlineSync(row.projectId).catch(() => {
@@ -164,9 +195,15 @@ export class DraftPendingUpdatesComponent implements OnInit {
     this.syncProject(row);
   }
 
-  syncAll(): void {
+  async syncAllAsync(): Promise<void> {
     for (const row of this.syncableRows) {
-      if (row.syncState === 'pending') this.syncProject(row);
+      if (row.syncState === 'pending') {
+        if (!row.connected) {
+          await this.connectProjectAsync(row);
+        } else {
+          this.syncProject(row);
+        }
+      }
     }
   }
 
@@ -176,7 +213,7 @@ export class DraftPendingUpdatesComponent implements OnInit {
 
   /** IDs of the projects that completed a sync during this pre-step (so the wizard can re-derive from fresh data). */
   private syncedProjectIds(): string[] {
-    return this.rows.filter(r => r.syncState === 'synced').map(r => r.projectId);
+    return this.rows.filter(r => r.syncState === 'synced').map(r => r.projectId!);
   }
 
   /** Watches a row's project doc for the sync to complete (queuedCount returning to 0). */

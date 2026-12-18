@@ -141,7 +141,7 @@ describe('DraftPendingUpdatesComponent', () => {
       await env.component.ngOnInit();
       when(env.mockedProjectService.onlineSync(anything())).thenResolve();
 
-      env.component.syncAll();
+      await env.component.syncAllAsync();
 
       expect(env.component.showSyncAll).toBeFalse();
     });
@@ -239,6 +239,21 @@ describe('DraftPendingUpdatesComponent', () => {
     });
   });
 
+  describe('connectProjectAsync', () => {
+    it('calls onlineCreateResourceProject, onlineSync and sets syncState to syncing', async () => {
+      const env = new TestEnvironment([]);
+      env.component.missingParentProjects = [{ name: 'P1', paratextId: 'pt1' }];
+      await env.component.ngOnInit();
+      when(env.mockedProjectService.onlineSync('proj1')).thenResolve();
+      when(env.mockedProjectService.onlineCreateResourceProject('pt1')).thenResolve('proj1');
+
+      await env.component.connectProjectAsync(env.component.rows[0]);
+
+      expect(env.component.rows[0].syncState).toBe('syncing');
+      verify(env.mockedProjectService.onlineSync('proj1')).once();
+    });
+  });
+
   describe('syncProject', () => {
     it('calls onlineSync and sets syncState to syncing', async () => {
       const env = new TestEnvironment([makeProject('proj1', 'P1', SFProjectRole.ParatextAdministrator)]);
@@ -300,7 +315,7 @@ describe('DraftPendingUpdatesComponent', () => {
     });
   });
 
-  describe('syncAll', () => {
+  describe('syncAllAsync', () => {
     it('calls syncProject for all syncable pending rows', async () => {
       const env = new TestEnvironment([
         makeProject('proj1', 'P1', SFProjectRole.ParatextAdministrator),
@@ -310,7 +325,7 @@ describe('DraftPendingUpdatesComponent', () => {
       await env.component.ngOnInit();
       when(env.mockedProjectService.onlineSync(anything())).thenResolve();
 
-      env.component.syncAll();
+      await env.component.syncAllAsync();
 
       verify(env.mockedProjectService.onlineSync('proj1')).once();
       verify(env.mockedProjectService.onlineSync('proj2')).once();
@@ -327,7 +342,7 @@ describe('DraftPendingUpdatesComponent', () => {
       env.component.rows[0].syncState = 'syncing';
       when(env.mockedProjectService.onlineSync(anything())).thenResolve();
 
-      env.component.syncAll();
+      await env.component.syncAllAsync();
 
       verify(env.mockedProjectService.onlineSync('proj1')).never();
       verify(env.mockedProjectService.onlineSync('proj2')).once();

@@ -13,4 +13,5 @@ export interface ParatextProject {
   hasUserRoleChanged: boolean;
   hasUpdate: boolean;
   role: SFProjectRole;
+  parentParatextId?: string;
 }

@@ -16,5 +16,20 @@
         <a [href]="urlService.improvingDraftQuality" target="_blank">{{ t("learn_more") }}</a>
       </app-notice>
     }
+    @if (daughterProjectsWithMissingParentProjects != null) {
+      @for (
+        unableToLocateParentProject of daughterProjectsWithMissingParentProjects;
+        track unableToLocateParentProject.data.parentProjectName
+      ) {
+        <app-notice type="warning" mode="fill-dark" data-test-id="unable-to-locate-parent-project">
+          {{
+            t("unable_to_locate_parent_project", {
+              parentProject: unableToLocateParentProject.data.parentProjectName,
+              project: unableToLocateParentProject.data.daughterProjectName
+            })
+          }}
+        </app-notice>
+      }
+    }
   </div>
 </ng-container>
