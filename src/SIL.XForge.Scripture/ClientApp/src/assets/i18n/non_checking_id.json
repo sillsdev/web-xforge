@@ -357,6 +357,7 @@
     "connect_project": "Menghubungkan proyek",
     "connect_to_project": "Connect to project",
     "connect_to_the_internet": "Connect to the internet to import drafts",
+    "could_not_check_existing_text": "There was an error checking whether the project already has text in the chapters to import. Please try again.",
     "connect": "Menghubungkan",
     "connected_to_project": "Connected to project",
     "connecting_to_project": "Menghubungkan ke proyek",
@@ -955,7 +956,7 @@
     "progress": "Kemajuan",
     "progress_not_available_offline": "Translation progress is not available when offline.",
     "translate_overview": "Ringkasan Terjemahan",
-    "translated_segments": "{{ translatedSegments }} dari {{ total }} segmen"
+    "translated_verses": "{{ translatedVerses }} of {{ total }} verses"
   },
   "draft_signup": {
     "additional_comments_label": "Additional comments",

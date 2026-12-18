@@ -357,6 +357,7 @@
     "connect_project": "الاتصال بالمشروع",
     "connect_to_project": "الربط بالمشروع",
     "connect_to_the_internet": "اتصل بالإنترنت لاستيراد المسودات",
+    "could_not_check_existing_text": "There was an error checking whether the project already has text in the chapters to import. Please try again.",
     "connect": "اتصال",
     "connected_to_project": "مرتبط بالمشروع",
     "connecting_to_project": "جارٍ الربط بالمشروع",
@@ -955,7 +956,7 @@
     "progress": "مستوى التقدُّم",
     "progress_not_available_offline": "لا يمكن عرض مدى تقدُّم التَّرجمة في وضع عدم الاتِّصال بالإنترنت.",
     "translate_overview": "نظرة عامة على الترجمة",
-    "translated_segments": "{{ translatedSegments }} من {{ total }} جزئا"
+    "translated_verses": "{{ translatedVerses }} of {{ total }} verses"
   },
   "draft_signup": {
     "additional_comments_label": "تعليقات إضافية",
