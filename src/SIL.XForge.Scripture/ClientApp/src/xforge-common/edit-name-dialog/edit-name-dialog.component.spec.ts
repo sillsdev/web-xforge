@@ -142,7 +142,7 @@ class TestEnvironment {
   }
 
   get offlineMessage(): HTMLElement | null {
-    return this.selectElement('.offline-text');
+    return this.selectElement('.offline-notice');
   }
 
   set isOnline(value: boolean) {

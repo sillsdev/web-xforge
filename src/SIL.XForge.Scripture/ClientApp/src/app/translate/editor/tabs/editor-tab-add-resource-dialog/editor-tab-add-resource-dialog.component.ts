@@ -26,6 +26,7 @@ import { PermissionsService } from '../../../../core/permissions.service';
 import { SFProjectService } from '../../../../core/sf-project.service';
 import { ProjectSelectComponent } from '../../../../project-select/project-select.component';
 import { SyncProgressComponent } from '../../../../sync/sync-progress/sync-progress.component';
+import { NoticeComponent } from '../../../../shared/notice/notice.component';
 export interface EditorTabAddResourceDialogData {
   excludedParatextIds: string[];
 }
@@ -46,7 +47,8 @@ export interface EditorTabAddResourceDialogData {
     ProjectSelectComponent,
     MatDialogActions,
     MatButton,
-    AsyncPipe
+    AsyncPipe,
+    NoticeComponent
   ]
 })
 export class EditorTabAddResourceDialogComponent implements OnInit {

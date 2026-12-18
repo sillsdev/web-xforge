@@ -827,7 +827,7 @@ class TestEnvironment {
   }
 
   get offlineMessage(): HTMLElement {
-    return this.fixture.nativeElement.querySelector('.offline-text');
+    return this.fixture.nativeElement.querySelector('.offline-notice');
   }
 
   get servalAdminReadOnlyNotice(): HTMLElement {

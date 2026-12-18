@@ -42,7 +42,7 @@
       }
     </div>
     @if (!isOnline) {
-      <p class="offline-text">{{ t("offline_message") }}</p>
+      <app-notice class="offline-notice" type="error" icon="cloud_off">{{ t("offline_message") }}</app-notice>
     }
 
     <div class="status-line" aria-live="polite">

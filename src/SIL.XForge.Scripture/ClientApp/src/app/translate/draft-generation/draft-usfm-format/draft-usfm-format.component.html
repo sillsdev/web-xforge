@@ -1,7 +1,7 @@
 <ng-container *transloco="let t; read: 'draft_usfm_format'">
   <h1>{{ t("formatting_options") }}</h1>
   @if (!isOnline) {
-    <p class="offline-text">{{ t("connect_to_the_internet") }}</p>
+    <app-notice class="offline-notice" type="error" icon="cloud_off">{{ t("connect_to_the_internet") }}</app-notice>
   }
   <div class="format-container">
     <div class="format-options">

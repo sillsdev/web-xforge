@@ -43,6 +43,7 @@ import {
 import { LanguageCodesConfirmationComponent } from '../language-codes-confirmation/language-codes-confirmation.component';
 import { TrainingDataMultiSelectComponent } from '../training-data/training-data-multi-select.component';
 import { TrainingDataService } from '../training-data/training-data.service';
+import { NoticeComponent } from '../../../shared/notice/notice.component';
 
 /** Status for a project, which may or may not be at SF. */
 export interface ProjectStatus {
@@ -69,7 +70,8 @@ export interface ProjectStatus {
     LanguageCodesConfirmationComponent,
     TrainingDataMultiSelectComponent,
     ProjectSelectComponent,
-    MatDivider
+    MatDivider,
+    NoticeComponent
   ],
   templateUrl: './configure-sources.component.html',
   styleUrl: './configure-sources.component.scss'

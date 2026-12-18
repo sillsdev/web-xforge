@@ -36,7 +36,7 @@
   }
 
   @if (!isOnline) {
-    <app-notice icon="cloud_off" mode="basic" type="light" class="offline-notice">{{ t("offline") }}</app-notice>
+    <app-notice icon="cloud_off" mode="fill-light" type="error" class="offline-notice">{{ t("offline") }}</app-notice>
   }
 
   <div class="actions">

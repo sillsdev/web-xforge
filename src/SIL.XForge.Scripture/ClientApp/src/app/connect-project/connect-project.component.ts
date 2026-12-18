@@ -23,6 +23,7 @@ import { SFProjectService } from '../core/sf-project.service';
 import { ProjectSelectComponent } from '../project-select/project-select.component';
 import { compareProjectsForSorting, projectLabel } from '../shared/utils';
 import { SyncProgressComponent } from '../sync/sync-progress/sync-progress.component';
+import { NoticeComponent } from '../shared/notice/notice.component';
 interface ConnectProjectFormValues {
   settings: {
     checking: boolean;
@@ -46,7 +47,8 @@ interface ConnectProjectFormValues {
     ProjectSelectComponent,
     MatDivider,
     MatCheckbox,
-    MatButton
+    MatButton,
+    NoticeComponent
   ]
 })
 export class ConnectProjectComponent extends DataLoadingComponent implements OnInit {
