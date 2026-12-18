@@ -751,6 +751,25 @@ describe('NoteDialogComponent', () => {
     expect(env.notes[0].nativeElement.querySelector('.user-name').textContent).toContain('ptuser01');
   }));
 
+  it('does not get a user profile for a PT sync user with an empty SF user id', fakeAsync(() => {
+    const syncUser: ParatextUserProfile = {
+      sfUserId: '',
+      username: 'ptuser05',
+      opaqueUserId: 'opaqueuser05',
+      role: SFProjectRole.ParatextTranslator
+    };
+    const noteThread: NoteThread = TestEnvironment.getNoteThread();
+    noteThread.notes[0].syncUserRef = syncUser.opaqueUserId;
+    env = new TestEnvironment({
+      noteThread,
+      currentUserId: 'user04',
+      paratextUsers: [...TestEnvironment.paratextUsers, syncUser]
+    });
+
+    expect(env.notes[0].nativeElement.querySelector('.user-name').textContent).toContain('ptuser05');
+    verify(mockedUserService.getProfile('')).never();
+  }));
+
   it('text element inherits project font from CSS custom property', fakeAsync(() => {
     env = new TestEnvironment({ noteThread: TestEnvironment.getNoteThread() });
 
@@ -777,6 +796,7 @@ interface TestEnvironmentConstructorArgs {
   biblicalTerm?: BiblicalTerm;
   userProfile?: UserProfile;
   userProfileId?: string;
+  paratextUsers?: ParatextUserProfile[];
 }
 
 class TestEnvironment {
@@ -1037,7 +1057,8 @@ class TestEnvironment {
     combinedVerseTextDoc,
     biblicalTerm,
     userProfile,
-    userProfileId
+    userProfileId,
+    paratextUsers
   }: TestEnvironmentConstructorArgs = {}) {
     this.fixture = TestBed.createComponent(ChildViewContainerComponent);
     const textDocId = new TextDocId(TestEnvironment.PROJECT01, 40, 1);
@@ -1058,7 +1079,10 @@ class TestEnvironment {
     if (includeSnapshots) {
       this.realtimeService.addSnapshot<SFProject>(SFProjectDoc.COLLECTION, {
         id: configData.projectId,
-        data: TestEnvironment.testProject
+        data: {
+          ...TestEnvironment.testProject,
+          paratextUsers: paratextUsers ?? TestEnvironment.testProject.paratextUsers
+        }
       });
       this.realtimeService.addSnapshot<SFProjectProfile>(SFProjectProfileDoc.COLLECTION, {
         id: configData.projectId,

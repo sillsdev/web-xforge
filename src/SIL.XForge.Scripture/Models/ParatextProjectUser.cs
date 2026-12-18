@@ -8,7 +8,7 @@ public record ParatextProjectUser
     /// <summary>
     /// The Scripture Forge User Identifier.
     /// </summary>
-    public string Id { get; set; } = string.Empty;
+    public string? Id { get; set; }
 
     /// <summary>
     /// The Paratext User Identifier.
