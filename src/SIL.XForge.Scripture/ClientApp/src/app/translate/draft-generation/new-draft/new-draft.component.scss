@@ -56,6 +56,7 @@
     grid-column-start: 2;
     display: flex;
     flex-direction: column;
+    min-width: 12em;
   }
 }
 
@@ -86,7 +87,7 @@ app-copyright-banner {
 
 .chapter-input {
   @include mat.form-field-density(-5);
-  width: 15em;
+  max-width: 15em;
 }
 
 .chapter-error {
