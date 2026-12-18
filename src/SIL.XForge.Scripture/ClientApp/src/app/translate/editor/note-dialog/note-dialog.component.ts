@@ -38,6 +38,7 @@ import { I18nService } from 'xforge-common/i18n.service';
 import { UserProfileDoc } from 'xforge-common/models/user-profile-doc';
 import { UserService } from 'xforge-common/user.service';
 import { XFValidators } from 'xforge-common/xfvalidators';
+import { isPopulatedString } from '../../../../type-utils';
 import { BiblicalTermDoc } from '../../../core/models/biblical-term-doc';
 import { defaultNoteThreadIcon, NoteThreadDoc } from '../../../core/models/note-thread-doc';
 import { SFProjectDoc } from '../../../core/models/sf-project-doc';
@@ -521,8 +522,10 @@ export class NoteDialogComponent implements OnInit {
     }
 
     // The note was created in Paratext, so see if we have a profile for the sync user
-    const syncUserProfile: UserProfileDoc | undefined =
-      syncUser.sfUserId == null ? undefined : await this.userService.getProfile(syncUser.sfUserId);
+    const syncUserProfile: UserProfileDoc | undefined = isPopulatedString(syncUser.sfUserId)
+      ? await this.userService.getProfile(syncUser.sfUserId)
+      : undefined;
+
     return this.userService.currentUserId === syncUserProfile?.id
       ? this.i18n.translateStatic('checking.me') // "Me", i.e. the current user
       : (syncUserProfile?.data?.displayName ?? syncUser.username); // Another user, or fallback to the sync user

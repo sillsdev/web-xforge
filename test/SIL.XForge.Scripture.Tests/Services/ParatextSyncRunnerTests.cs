@@ -1867,13 +1867,41 @@ public class ParatextSyncRunnerTests
     }
 
     [Test]
+    public async Task SyncAsync_SavesNewParatextUserNotOnSF()
+    {
+        var env = new TestEnvironment();
+        env.SetupSFData(false, false, true);
+        env.SetupPTData(new Book("MAT", 1, true));
+        SFProject project = env.GetProject();
+        Assert.That(project.ParatextUsers.Select(u => u.Username), Is.EquivalentTo(["User 1", "User 2"]));
+
+        // New user without an SF user Id
+        ParatextProjectUser newUser = new ParatextProjectUser
+        {
+            ParatextId = "new_user_1",
+            Username = "New User 1",
+            Role = SFProjectRole.Administrator,
+        };
+        env.ParatextService.GetParatextUsersAsync(Arg.Any<UserSecret>(), Arg.Any<SFProject>(), CancellationToken.None)
+            .Returns([TestEnvironment.ParatextProjectUser01, TestEnvironment.ParatextProjectUser02, newUser]);
+
+        await env.Runner.RunAsync("project01", "user01", "project01", false, CancellationToken.None);
+        project = env.GetProject();
+        Assert.That(project.ParatextUsers.Select(u => u.Username), Is.EquivalentTo(["User 1", "User 2", "New User 1"]));
+
+        ParatextUserProfile newPtUser = project.ParatextUsers.Single(u => u.Username == "New User 1");
+        Assert.That(newPtUser.SFUserId, Is.Null);
+        Assert.That(newPtUser.Role, Is.EqualTo(SFProjectRole.Administrator));
+    }
+
+    [Test]
     public async Task SyncAsync_UpdatesParatextUserRole()
     {
         var env = new TestEnvironment();
         env.SetupSFData(false, false, true);
         env.SetupPTData(new Book("MAT", 1, true));
         SFProject project = env.GetProject();
-        Assert.That(project.ParatextUsers.Select(u => u.Username), Is.EquivalentTo(new[] { "User 1", "User 2" }));
+        Assert.That(project.ParatextUsers.Select(u => u.Username), Is.EquivalentTo(["User 1", "User 2"]));
 
         ParatextProjectUser user2 = new ParatextProjectUser
         {
@@ -1887,7 +1915,7 @@ public class ParatextSyncRunnerTests
 
         await env.Runner.RunAsync("project01", "user01", "project01", false, CancellationToken.None);
         project = env.GetProject();
-        Assert.That(project.ParatextUsers.Select(u => u.Username), Is.EquivalentTo(new[] { "User 1", "User 2" }));
+        Assert.That(project.ParatextUsers.Select(u => u.Username), Is.EquivalentTo(["User 1", "User 2"]));
 
         ParatextUserProfile ptUser2 = project.ParatextUsers.Single(u => u.Username == user2.Username);
         Assert.That(ptUser2.SFUserId, Is.EqualTo(user2.Id));
@@ -1901,7 +1929,7 @@ public class ParatextSyncRunnerTests
         env.SetupSFData(false, false, true);
         env.SetupPTData(new Book("MAT", 1, true));
         SFProject project = env.GetProject();
-        Assert.That(project.ParatextUsers.Select(u => u.Username), Is.EquivalentTo(new[] { "User 1", "User 2" }));
+        Assert.That(project.ParatextUsers.Select(u => u.Username), Is.EquivalentTo(["User 1", "User 2"]));
 
         // simulate user01 has changed name to "User 2" who already has a profile on the project but without an SFUserId
         ParatextProjectUser user2 = new ParatextProjectUser
@@ -1915,7 +1943,7 @@ public class ParatextSyncRunnerTests
             .Returns([user2]);
         await env.Runner.RunAsync("project01", "user01", "project01", false, CancellationToken.None);
         project = env.GetProject();
-        Assert.That(project.ParatextUsers.Select(u => u.Username), Is.EquivalentTo(new[] { "User 1", "User 2" }));
+        Assert.That(project.ParatextUsers.Select(u => u.Username), Is.EquivalentTo(["User 1", "User 2"]));
         ParatextUserProfile ptUser1 = project.ParatextUsers.Single(u => u.Username == "User 1");
         Assert.That(ptUser1.SFUserId, Is.EqualTo(null));
         Assert.That(ptUser1.Role, Is.EqualTo(SFProjectRole.None));
@@ -1925,20 +1953,48 @@ public class ParatextSyncRunnerTests
     }
 
     [Test]
+    public async Task SyncAsync_DoesNotSetEmptySFUserId()
+    {
+        var env = new TestEnvironment();
+        env.SetupSFData(false, false, true);
+        env.SetupPTData(new Book("MAT", 1, true));
+        SFProject project = env.GetProject();
+        Assert.That(project.ParatextUsers.Select(u => u.Username), Is.EquivalentTo(["User 1", "User 2"]));
+
+        ParatextProjectUser user1 = TestEnvironment.ParatextProjectUser01;
+        // User 2 does not exist in Scripture Forge
+        ParatextProjectUser user2 = new ParatextProjectUser
+        {
+            ParatextId = TestEnvironment.ParatextProjectUser02.ParatextId,
+            Username = TestEnvironment.ParatextProjectUser02.Username,
+            Role = TestEnvironment.ParatextProjectUser02.Role,
+        };
+        env.ParatextService.GetParatextUsersAsync(Arg.Any<UserSecret>(), Arg.Any<SFProject>(), CancellationToken.None)
+            .Returns([user1, user2]);
+        await env.Runner.RunAsync("project01", "user01", "project01", false, CancellationToken.None);
+        project = env.GetProject();
+        Assert.That(project.ParatextUsers.Select(u => u.Username), Is.EquivalentTo(["User 1", "User 2"]));
+        ParatextUserProfile ptUser1 = project.ParatextUsers.Single(u => u.Username == "User 1");
+        Assert.That(ptUser1.SFUserId, Is.EqualTo(user1.Id));
+        ParatextUserProfile ptUser2 = project.ParatextUsers.Single(u => u.Username == "User 2");
+        Assert.That(ptUser2.SFUserId, Is.Null);
+    }
+
+    [Test]
     public async Task SyncAsync_UpdatesRoleIfUserNoLongerAMember()
     {
         var env = new TestEnvironment();
         env.SetupSFData(false, false, true);
         env.SetupPTData(new Book("MAT", 1, true));
         SFProject project = env.GetProject();
-        Assert.That(project.ParatextUsers.Select(u => u.Username), Is.EquivalentTo(new[] { "User 1", "User 2" }));
+        Assert.That(project.ParatextUsers.Select(u => u.Username), Is.EquivalentTo(["User 1", "User 2"]));
 
         env.ParatextService.GetParatextUsersAsync(Arg.Any<UserSecret>(), Arg.Any<SFProject>(), CancellationToken.None)
             .Returns([TestEnvironment.ParatextProjectUser01]);
 
         await env.Runner.RunAsync("project01", "user01", "project01", false, CancellationToken.None);
         project = env.GetProject();
-        Assert.That(project.ParatextUsers.Select(u => u.Username), Is.EquivalentTo(new[] { "User 1", "User 2" }));
+        Assert.That(project.ParatextUsers.Select(u => u.Username), Is.EquivalentTo(["User 1", "User 2"]));
 
         ParatextUserProfile ptUser2 = project.ParatextUsers.Single(u => u.Username == "User 2");
         Assert.That(ptUser2.Role, Is.EqualTo(SFProjectRole.None));
