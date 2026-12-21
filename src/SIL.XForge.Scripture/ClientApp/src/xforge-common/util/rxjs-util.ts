@@ -41,14 +41,13 @@ export function quietTakeUntilDestroyed<T>(
 }
 
 /**
- * Creates an observable that emits once the size of the element has stopped changing for `debounceMs`. This includes
- * changes that come from layout around the element (such as a neighbouring pane being shown or hidden) rather than from
- * the window being resized.
+ * Creates an observable that emits once the size of the element has stopped changing for `debounceMs`, whatever caused
+ * the change (such as the window being resized, or a neighbouring pane being shown or hidden). It also emits after
+ * subscribing, because ResizeObserver reports the initial size.
  *
- * ResizeObserver reports on every frame while the element is being resized. Those reports and the debounce timer run
- * outside the Angular zone, and only the debounced emission enters it, so change detection runs once per resize rather
- * than once per frame. (Zone.js does not patch ResizeObserver, so without that last step the emission would not trigger
- * change detection at all.)
+ * ResizeObserver can report on every frame during a resize, so the reports and the debounce timer run outside the
+ * Angular zone to avoid running change detection each time. Only the debounced emission enters the zone, which it must
+ * do explicitly because Zone.js does not patch ResizeObserver.
  */
 export function fromElementResize(element: Element, ngZone: NgZone, debounceMs: number): Observable<void> {
   const resizes$ = new Observable<void>(subscriber => {

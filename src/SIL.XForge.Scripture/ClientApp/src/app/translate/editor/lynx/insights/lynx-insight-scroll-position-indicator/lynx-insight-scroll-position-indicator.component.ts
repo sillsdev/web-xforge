@@ -50,8 +50,7 @@ export class LynxInsightScrollPositionIndicatorComponent implements OnInit {
 
     combineLatest([
       this.editorReadyService.listenEditorReadyState(this.lynxEditor.getEditor()).pipe(filter(loaded => loaded)),
-      // Watch the editor root, as the action prompt does: it holds the text, and a change in its width is what reflows
-      // the text and moves the insights. (In the Quill adapter it is also the scrolling container.)
+      // Resizing the editor root reflows the text, which moves the insights
       fromElementResize(this.lynxEditor.getRoot(), this.ngZone, SCROLL_POSITION_RESIZE_DEBOUNCE_MS).pipe(
         startWith(undefined)
       )
