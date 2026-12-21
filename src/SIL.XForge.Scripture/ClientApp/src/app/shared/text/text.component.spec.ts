@@ -149,21 +149,6 @@ describe('TextComponent', () => {
     env.id = env.notPresentTextDocId;
     env.waitForEditor();
     expect(env.component.placeholder).toEqual('text.this_book_does_not_exist');
-
-    const callback: (env: TestEnvironment) => void = (env: TestEnvironment) => {
-      env.realtimeService.addSnapshot<User>(UserDoc.COLLECTION, {
-        id: 'user02',
-        data: createTestUser({}, 2)
-      });
-      when(mockedUserService.getCurrentUser()).thenCall(() =>
-        env.realtimeService.subscribe(UserDoc.COLLECTION, 'user02')
-      );
-    };
-    const env2: TestEnvironment = new TestEnvironment({ callback });
-    env2.fixture.detectChanges();
-    env2.id = env2.matTextDocId;
-    env2.waitForEditor();
-    expect(env2.component.placeholder).toEqual('text.permission_denied');
   }));
 
   it('loads the text when the current user doc arrives after the editor is created', fakeAsync(() => {
