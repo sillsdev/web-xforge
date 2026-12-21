@@ -437,8 +437,9 @@ export class RealtimeServer extends ShareDB {
     // Count the polls of subscribed queries. A subscription is polled again whenever a document that might match it
     // changes, so one subscription on a busy collection can put an unbounded number of queries on the database. Those
     // polls reach the database with no middleware running. But by watching the 'timing' event notices, we can see them
-    // happen. ShareDB does not type what a timing event carries. A query emitter reports itself for the queryEmitter.*
-    // actions, which are the only ones used here, while the other actions carry a request object.
+    // happen.
+    // ShareDB does not type the event's arguments. The context is a QueryEmitter for the queryEmitter.* actions, which
+    // are the only ones used here, and a request object for the others.
     this.on('timing', (action: string, durationMs: number, context: QueryEmitter) => {
       if (action !== 'queryEmitter.poll' && action !== 'queryEmitter.pollDoc') {
         return;
