@@ -2132,7 +2132,7 @@ public class ParatextServiceTests
             ptProjectUsers
         );
 
-        // A repeated to do tag is still dropped, but a resolved note keeps its tag so the resolved icon can be shown
+        // A repeated to do tag is dropped, but a resolved or done note keeps its tag so the resolved icon can be shown
         List<int?> expectedIcons =
         [
             CommentTag.biblicalTermTagId,
