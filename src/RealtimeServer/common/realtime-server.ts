@@ -3,9 +3,13 @@ import ajvBsonType from 'ajv-bsontype';
 import { Db } from 'mongodb';
 import ShareDB from 'sharedb';
 import shareDBAccess from 'sharedb-access';
-import { Connection, Doc, RawOp } from 'sharedb/lib/client';
+import { Connection, Doc } from 'sharedb/lib/client';
+import { PendingOp } from 'sharedb/lib/client/doc';
+import { CommittedOp } from 'sharedb/lib/ot';
+import QueryEmitter from 'sharedb/lib/query-emitter';
 import { ActivityLogger } from './activity-logger';
-import { ConnectSession } from './connect-session';
+import { ConnectSession, getConnectSession, SessionAgent } from './connect-session';
+import { MigratableOp } from './migration';
 import { Project } from './models/project';
 import { SchemaProperties, ValidationSchema } from './models/validation-schema';
 import { ResourceMonitor, sizeof } from './resource-monitor';
@@ -145,7 +149,7 @@ export type RealtimeServerConstructor = new (
  * This class extends the ShareDB connection class to preserve the migration version property in the request.
  */
 class MigrationConnection extends Connection {
-  sendOp(doc: Doc, op: RawOp): void {
+  sendOp(doc: Doc, op: PendingOp & MigratableOp): void {
     this._addDoc(doc);
     const message: any = {
       a: 'op',
@@ -179,7 +183,9 @@ class MigrationConnection extends Connection {
  * Note: Because this overrides behavior of ShareDB.Agent, when there are changes to ShareDB.Agent
  * this class may need to be updated.
  */
-class MigrationAgent extends ShareDB.Agent {
+class MigrationAgent extends ShareDB.Agent implements SessionAgent {
+  connectSession?: ConnectSession;
+
   _handleMessage(request: any, callback: any): void {
     if (request.a === 'op') {
       const errMessage = this._checkRequest(request);
@@ -302,7 +308,7 @@ export class RealtimeServer extends ShareDB {
     // Checks every message that names a collection before ShareDB acts on it.
     this.use('receive', (context, done) => {
       const request: any = context.data;
-      const session: ConnectSession | undefined = context.agent?.connectSession;
+      const session: ConnectSession | undefined = getConnectSession(context.agent);
       const collection: unknown = request?.c;
       if (session == null) {
         // Should not happen. ShareDB only begins reading a connection's messages once the connect middleware has
@@ -344,7 +350,7 @@ export class RealtimeServer extends ShareDB {
     });
 
     this.use('query', (context, done) => {
-      const session: ConnectSession | undefined = context.agent?.connectSession;
+      const session: ConnectSession | undefined = getConnectSession(context.agent);
       const disallowed: string | undefined = findDisallowedQueryOperator(context.query);
       if (disallowed != null) {
         const reason = `403: Query operator is not allowed: ${disallowed}`;
@@ -389,8 +395,8 @@ export class RealtimeServer extends ShareDB {
         context.collection,
         context.snapshotType,
         context.snapshots,
-        context.agent.connectSession?.userId,
-        context.agent.connectSession?.isServer
+        getConnectSession(context.agent)?.userId,
+        getConnectSession(context.agent)?.isServer
       );
       next();
     });
@@ -406,8 +412,8 @@ export class RealtimeServer extends ShareDB {
         context.collection,
         context.id,
         context.op,
-        context.agent.connectSession?.userId,
-        context.agent.connectSession?.isServer
+        getConnectSession(context.agent)?.userId,
+        getConnectSession(context.agent)?.isServer
       );
       next();
     });
@@ -422,8 +428,8 @@ export class RealtimeServer extends ShareDB {
       ResourceMonitor.instance.recordQueryRun(
         context.agent.clientId,
         context.index,
-        context.agent.connectSession?.userId,
-        context.agent.connectSession?.isServer
+        getConnectSession(context.agent)?.userId,
+        getConnectSession(context.agent)?.isServer
       );
       next();
     });
@@ -431,8 +437,9 @@ export class RealtimeServer extends ShareDB {
     // Count the polls of subscribed queries. A subscription is polled again whenever a document that might match it
     // changes, so one subscription on a busy collection can put an unbounded number of queries on the database. Those
     // polls reach the database with no middleware running. But by watching the 'timing' event notices, we can see them
-    // happen.
-    this.on('timing', (action: string, durationMs: number, context: ShareDB.TimingContext) => {
+    // happen. ShareDB does not type what a timing event carries. A query emitter reports itself for the queryEmitter.*
+    // actions, which are the only ones used here, while the other actions carry a request object.
+    this.on('timing', (action: string, durationMs: number, context: QueryEmitter) => {
       if (action !== 'queryEmitter.poll' && action !== 'queryEmitter.pollDoc') {
         return;
       }
@@ -444,8 +451,8 @@ export class RealtimeServer extends ShareDB {
         context.index,
         action,
         durationMs,
-        context.agent.connectSession?.userId,
-        context.agent.connectSession?.isServer
+        getConnectSession(context.agent)?.userId,
+        getConnectSession(context.agent)?.isServer
       );
     });
 
@@ -500,10 +507,11 @@ export class RealtimeServer extends ShareDB {
     ajvBsonType(ajv);
 
     this.use('submit', (context, done) => {
-      context.op.c = context.collection;
-      if (context.op.mv != null) {
-        context.op.m.migration = context.op.mv;
-        delete context.op.mv;
+      const submittedOp: MigratableOp = context.op;
+      submittedOp.c = context.collection;
+      if (submittedOp.mv != null) {
+        submittedOp.m.migration = submittedOp.mv;
+        delete submittedOp.mv;
       }
 
       const failValidation = (message: string): void => {
@@ -513,8 +521,8 @@ export class RealtimeServer extends ShareDB {
           // Needed here as well as on opSubmitted: a failed op never reaches the opSubmitted entry below, so this
           // entry has nothing else to be attributed by.
           clientId: context.agent?.clientId,
-          srcClientId: context.op.src,
-          opSeq: context.op.seq,
+          srcClientId: submittedOp.src,
+          opSeq: submittedOp.seq,
           errorMessage: message
         });
         done(message);
@@ -526,14 +534,14 @@ export class RealtimeServer extends ShareDB {
       if (
         !this.dataValidationDisabled &&
         validationSchema != null &&
-        context.op.op != null &&
-        !context.agent?.connectSession?.isServer
+        submittedOp.op != null &&
+        !getConnectSession(context.agent)?.isServer
       ) {
         let ops;
-        if (Array.isArray(context.op.op)) {
-          ops = context.op.op;
+        if (Array.isArray(submittedOp.op)) {
+          ops = submittedOp.op;
         } else {
-          ops = [context.op.op];
+          ops = [submittedOp.op];
         }
         // Iterate over every operation
         for (const op of ops) {
@@ -687,17 +695,17 @@ export class RealtimeServer extends ShareDB {
       }
 
       let opType: 'create' | 'del' | 'op';
-      if (context.op.create != null) {
+      if (submittedOp.create != null) {
         opType = 'create';
-      } else if (context.op.del != null) {
+      } else if (submittedOp.del != null) {
         opType = 'del';
       } else {
         opType = 'op';
       }
       let opsCount: number;
-      if (Array.isArray(context.op.op)) {
-        opsCount = context.op.op.length;
-      } else if (context.op.op != null) {
+      if (Array.isArray(submittedOp.op)) {
+        opsCount = submittedOp.op.length;
+      } else if (submittedOp.op != null) {
         opsCount = 1;
       } else {
         opsCount = 0;
@@ -717,21 +725,21 @@ export class RealtimeServer extends ShareDB {
         clientId: context.agent?.clientId,
         // Together these identify the op, so that this entry can be matched up with the opCommitted or
         // opValidationFailed entry for the same op.
-        srcClientId: context.op.src,
-        opSeq: context.op.seq,
+        srcClientId: submittedOp.src,
+        opSeq: submittedOp.seq,
         // The version the op was submitted against. A commit of this op lands at the next version.
-        version: context.op.v,
-        userId: context.agent?.connectSession?.userId,
-        isServer: context.agent?.connectSession?.isServer,
+        version: submittedOp.v,
+        userId: getConnectSession(context.agent)?.userId,
+        isServer: getConnectSession(context.agent)?.isServer,
         opType: opType,
         opsCount: opsCount,
-        migrationVersion: context.op.m.migration
+        migrationVersion: submittedOp.m.migration
       });
       done();
     });
 
     const origTransform = ShareDB.ot.transform;
-    ShareDB.ot.transform = (type: string, op: ShareDB.RawOp, appliedOp: ShareDB.RawOp) => {
+    ShareDB.ot.transform = (type, op, appliedOp) => {
       if (op.c != null && op.v != null && appliedOp.m.migration != null) {
         const docService = this.docServices.get(op.c);
         const migration = docService!.getMigration(appliedOp.m.migration);
@@ -739,7 +747,7 @@ export class RealtimeServer extends ShareDB {
           migration.migrateOp(op);
           op.v++;
         } catch (err) {
-          return err;
+          return err instanceof Error ? err : new Error(String(err));
         }
       } else {
         return origTransform(type, op, appliedOp);
@@ -869,8 +877,8 @@ export class RealtimeServer extends ShareDB {
   _buildSnapshotFromOps(
     id: string,
     startingSnapshot: ShareDB.Snapshot | undefined,
-    ops: ShareDB.Op[],
-    callback: (err: Error, snapshot: ShareDB.Snapshot) => void
+    ops: CommittedOp[],
+    callback: (err: ShareDB.Rejection | undefined, snapshot: ShareDB.Snapshot) => void
   ): void {
     if (ActivityLogger.instance.enabled) {
       ActivityLogger.instance.log('snapshotRebuiltFromOps', {
@@ -950,7 +958,7 @@ export class RealtimeServer extends ShareDB {
    * is answered, so without this the log would not say which requests were turned away.
    */
   private static logRequestRefused(
-    agent: ShareDB.Agent | undefined,
+    agent: SessionAgent | undefined,
     collection: string | undefined,
     reason: string
   ): void {
@@ -975,7 +983,7 @@ export class RealtimeServer extends ShareDB {
   private static logClientRequest(context: ShareDB.middleware.ReceiveContext): void {
     const request: Record<string, any> = context.data;
     const action: string = request.a;
-    const agent: ShareDB.Agent | undefined = context.agent;
+    const agent: SessionAgent | undefined = context.agent;
     const bulkIds: unknown = request.b;
     ActivityLogger.instance.log('clientRequest', {
       // The ShareDB message type.
@@ -1010,7 +1018,7 @@ export class RealtimeServer extends ShareDB {
       }
       session = { isServer: true, userId, roles: [] };
     }
-    const agent: ShareDB.Agent | undefined = context.agent;
+    const agent: SessionAgent | undefined = context.agent;
     if (agent == null) {
       throw new Error('Cannot establish a connection session without an agent.');
     }

@@ -1,4 +1,13 @@
-import { Doc, Op, RawOp } from 'sharedb/lib/client';
+import { Doc, Op } from 'sharedb/lib/client';
+import { AnyOp } from 'sharedb/lib/ot';
+
+/**
+ * An op that may have come from a migration. This application adds the migration version to ShareDB's own op
+ * properties, so that the server can record which migration an op came from.
+ */
+export interface MigratableOp extends AnyOp {
+  mv?: number;
+}
 
 export interface MigrationConstructor {
   readonly VERSION: number;
@@ -21,15 +30,15 @@ export interface Migration {
   /**
    * Migrates the specified op to a new schema version.
    *
-   * @param {RawOp} op The op to migrate.
+   * @param {MigratableOp} op The op to migrate.
    */
-  migrateOp(op: RawOp): void;
+  migrateOp(op: MigratableOp): void;
 }
 
 export abstract class DocMigration implements Migration {
   abstract migrateDoc(doc: Doc): Promise<void>;
 
-  migrateOp(_op: RawOp): void {
+  migrateOp(_op: MigratableOp): void {
     // do nothing
   }
 
@@ -43,7 +52,7 @@ export abstract class DocMigration implements Migration {
     }
     const version: number = (this.constructor as MigrationConstructor).VERSION;
     return new Promise<void>((resolve, reject) => {
-      const op: RawOp = { op: ops, mv: version };
+      const op: MigratableOp = { op: ops, mv: version };
       doc._submit(op, undefined, err => {
         if (err != null) {
           reject(err);

@@ -1,4 +1,5 @@
 import { CreateIndexesOptions, Db, IndexSpecification } from 'mongodb';
+import { AnyOp } from 'sharedb/lib/ot';
 import { ConnectSession } from '../connect-session';
 import { Migration, MigrationConstructor } from '../migration';
 import { ValidationSchema } from '../models/validation-schema';
@@ -123,7 +124,8 @@ export abstract class DocService<T = any> {
   protected addUpdateListener(server: RealtimeServer, handler: (docId: string, ops: any) => Promise<void>): void {
     server.use('afterWrite', (context, callback) => {
       if (context.collection === this.collection) {
-        handler(context.id, context.op.op)
+        const submittedOp: AnyOp = context.op;
+        handler(context.id, submittedOp.op)
           .then(() => callback())
           .catch(err => callback(err));
       } else {
