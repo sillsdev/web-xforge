@@ -429,10 +429,12 @@ usx-verse {
   }
 }
 
-span.commenter-selection > usx-verse {
+// The quill-editor prefix outranks the quill-editor.read-only-editor verse style below, so the verse number selected
+// for a comment is also highlighted in read-only editors, such as for commenters or chapters without edit permission.
+quill-editor span.commenter-selection > usx-verse {
   span > span > span {
-    color: white;
-    background-color: $greyDark;
+    color: var(--sf-usx-selected-verse-color);
+    background-color: var(--sf-usx-selected-verse-background);
   }
 }
 
