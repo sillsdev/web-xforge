@@ -1,4 +1,4 @@
-import { Component, ViewChild } from '@angular/core';
+import { Component, NgZone, ViewChild } from '@angular/core';
 import { ComponentFixture, fakeAsync, flush, TestBed, tick } from '@angular/core/testing';
 import { TranslocoService } from '@ngneat/transloco';
 import { VerseRef } from '@sillsdev/scripture';
@@ -15,7 +15,8 @@ import { TextData } from 'realtime-server/lib/esm/scriptureforge/models/text-dat
 import * as RichText from 'rich-text';
 import { firstValueFrom } from 'rxjs';
 import { LocalPresence } from 'sharedb/lib/sharedb';
-import { anything, instance, mock, verify, when } from 'ts-mockito';
+import { anything, instance, mock, resetCalls, verify, when } from 'ts-mockito';
+import { AuthService } from 'xforge-common/auth.service';
 import { DialogService } from 'xforge-common/dialog.service';
 import { MockConsole } from 'xforge-common/mock-console';
 import { UserDoc } from 'xforge-common/models/user-doc';
@@ -60,7 +61,8 @@ describe('TextComponent', () => {
       { provide: OnlineStatusService, useClass: TestOnlineStatusService },
       { provide: TranslocoService, useMock: mockedTranslocoService },
       { provide: UserService, useMock: mockedUserService },
-      { provide: DialogService, useMock: mockedDialogService }
+      { provide: DialogService, useMock: mockedDialogService },
+      { provide: AuthService, useMock: mock(AuthService) }
     ]
   }));
 
@@ -147,21 +149,76 @@ describe('TextComponent', () => {
     env.id = env.notPresentTextDocId;
     env.waitForEditor();
     expect(env.component.placeholder).toEqual('text.this_book_does_not_exist');
+  }));
 
-    const callback: (env: TestEnvironment) => void = (env: TestEnvironment) => {
-      env.realtimeService.addSnapshot<User>(UserDoc.COLLECTION, {
-        id: 'user02',
-        data: createTestUser({}, 2)
-      });
-      when(mockedUserService.getCurrentUser()).thenCall(() =>
-        env.realtimeService.subscribe(UserDoc.COLLECTION, 'user02')
-      );
-    };
-    const env2: TestEnvironment = new TestEnvironment({ callback });
-    env2.fixture.detectChanges();
-    env2.id = env2.matTextDocId;
-    env2.waitForEditor();
-    expect(env2.component.placeholder).toEqual('text.permission_denied');
+  it('loads the text when the current user doc arrives after the editor is created', fakeAsync(() => {
+    let resolveCurrentUser!: (userDoc: UserDoc) => void;
+    const env = new TestEnvironment({
+      callback: () =>
+        when(mockedUserService.getCurrentUser()).thenReturn(
+          new Promise<UserDoc>(resolve => (resolveCurrentUser = resolve))
+        )
+    });
+    env.id = env.matTextDocId;
+    env.waitForEditor();
+    expect(env.component.editor).withContext('setup: editor created').toBeDefined();
+    expect(env.component.placeholder).toEqual('text.loading');
+    verify(mockedProjectService.getText(anything())).never();
+
+    void env.realtimeService.subscribe<UserDoc>(UserDoc.COLLECTION, 'user01').then(resolveCurrentUser);
+    env.waitForEditor();
+
+    expect(env.component.placeholder).not.toEqual('text.permission_denied');
+    verify(mockedProjectService.getText(anything())).once();
+    expect(env.getSegment('verse_1_1')).not.toBeNull();
+  }));
+
+  it('denies permission when the current user is not on the project', fakeAsync(() => {
+    const env = new TestEnvironment({
+      callback: env => {
+        env.realtimeService.addSnapshot<User>(UserDoc.COLLECTION, { id: 'user02', data: createTestUser({}, 2) });
+        when(mockedUserService.getCurrentUser()).thenCall(() =>
+          env.realtimeService.subscribe(UserDoc.COLLECTION, 'user02')
+        );
+      }
+    });
+    env.id = env.matTextDocId;
+    env.waitForEditor();
+
+    expect(env.component.placeholder).toEqual('text.permission_denied');
+    verify(mockedProjectService.getText(anything())).never();
+    expect(env.getSegment('verse_1_1')).toBeNull();
+  }));
+
+  it('runs the handlers for editor events in the Angular zone', fakeAsync(() => {
+    // ngx-quill emits its outputs from outside the Angular zone, so the template must bring the handlers back into it.
+    // Spy on the prototype so that onEditorCreated, which runs while the component is being set up, is covered too.
+    const handlers = ['onEditorCreated', 'onContentChanged', 'onSelectionChanged', 'toggleFocus'] as const;
+    const inAngularZone = new Map<string, boolean[]>(handlers.map(handler => [handler, []]));
+    for (const handler of handlers) {
+      const original = TextComponent.prototype[handler] as (...args: unknown[]) => unknown;
+      spyOn(TextComponent.prototype, handler).and.callFake(function (this: TextComponent, ...args: unknown[]) {
+        inAngularZone.get(handler)!.push(NgZone.isInAngularZone());
+        return original.apply(this, args);
+      } as any);
+    }
+    const env = new TestEnvironment();
+    env.id = env.matTextDocId;
+    env.waitForEditor();
+    expect(NgZone.isInAngularZone()).withContext('setup: test body is outside the zone').toBe(false);
+
+    const editor: Quill = env.component.editor!;
+    editor.setSelection(1, 0, 'user');
+    editor.insertText(1, 'x', 'user');
+    editor.blur();
+    tick();
+
+    for (const handler of handlers) {
+      expect(inAngularZone.get(handler)!.length).withContext(`${handler} was called`).toBeGreaterThan(0);
+      expect(inAngularZone.get(handler)!.every(inZone => inZone))
+        .withContext(`${handler} ran in the Angular zone`)
+        .toBe(true);
+    }
   }));
 
   it('placeholder uses specified placeholder input', fakeAsync(() => {
@@ -667,13 +724,15 @@ describe('TextComponent', () => {
       env.waitForEditor();
       const onSelectionChangedSpy = spyOn<any>(env.component, 'onSelectionChanged').and.callThrough();
       const localPresenceSubmitSpy = spyOn<any>(env.localPresenceDoc, 'submit').and.callThrough();
+      // Ignore calls made during setup, as presence should reuse the user doc that the component already loaded
+      resetCalls(mockedUserService);
 
       env.component.editor?.setSelection(1, 1, 'user');
 
       tick();
       expect(onSelectionChangedSpy).toHaveBeenCalledTimes(1);
       expect(localPresenceSubmitSpy).toHaveBeenCalledTimes(1);
-      verify(mockedUserService.getCurrentUser()).once();
+      verify(mockedUserService.getCurrentUser()).never();
     }));
 
     it('should not update presence if offline', fakeAsync(() => {
@@ -706,20 +765,21 @@ describe('TextComponent', () => {
       env.waitForEditor();
       const onSelectionChangedSpy = spyOn<any>(env.component, 'onSelectionChanged').and.callThrough();
       const localPresenceSubmitSpy = spyOn<any>(env.localPresenceDoc, 'submit').and.callThrough();
+      resetCalls(mockedUserService);
 
       env.component.onSelectionChanged({ index: 0, length: 0 });
 
       tick();
       expect(onSelectionChangedSpy).toHaveBeenCalledTimes(1);
       expect(localPresenceSubmitSpy).toHaveBeenCalledTimes(1);
-      verify(mockedUserService.getCurrentUser()).once();
+      verify(mockedUserService.getCurrentUser()).never();
 
       env.component.onSelectionChanged(null as unknown as QuillRange);
 
       tick();
       expect(onSelectionChangedSpy).toHaveBeenCalledTimes(2);
       expect(localPresenceSubmitSpy).toHaveBeenCalledTimes(2);
-      verify(mockedUserService.getCurrentUser()).once();
+      verify(mockedUserService.getCurrentUser()).never();
     }));
 
     it('should use "Anonymous" when the displayName is undefined', fakeAsync(() => {
@@ -736,11 +796,12 @@ describe('TextComponent', () => {
       env.fixture.detectChanges();
       env.id = new TextDocId('project01', 40, 1);
       env.waitForEditor();
+      resetCalls(mockedUserService);
 
       env.component.onSelectionChanged({ index: 0, length: 0 });
 
       tick();
-      verify(mockedUserService.getCurrentUser()).once();
+      verify(mockedUserService.getCurrentUser()).never();
       verify(mockedTranslocoService.translate('editor.anonymous')).once();
       expect().nothing();
     }));

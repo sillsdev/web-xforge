@@ -9,6 +9,7 @@ import {
   EventEmitter,
   Inject,
   Input,
+  NgZone,
   OnDestroy,
   Output
 } from '@angular/core';
@@ -37,11 +38,11 @@ import { OnlineStatusService } from 'xforge-common/online-status.service';
 import { UserService } from 'xforge-common/user.service';
 import { quietTakeUntilDestroyed } from 'xforge-common/util/rxjs-util';
 import { getBrowserEngine, objectId } from 'xforge-common/utils';
-import { environment } from '../../../environments/environment';
 import { isString } from '../../../type-utils';
 import { NoteThreadIcon } from '../../core/models/note-thread-doc';
 import { SFProjectProfileDoc } from '../../core/models/sf-project-profile-doc';
 import { TextDoc, TextDocId } from '../../core/models/text-doc';
+import { PermissionsService } from '../../core/permissions.service';
 import { SFProjectService } from '../../core/sf-project.service';
 import { TextDocService } from '../../core/text-doc.service';
 import { LynxInsightEditorObjectsComponent } from '../../translate/editor/lynx/insights/lynx-insight-editor-objects/lynx-insight-editor-objects.component';
@@ -335,6 +336,8 @@ export class TextComponent implements AfterViewInit, OnDestroy {
     readonly viewModel: TextViewModel,
     private readonly textDocService: TextDocService,
     private readonly quillFormatRegistry: QuillFormatRegistryService,
+    private readonly permissionsService: PermissionsService,
+    private readonly ngZone: NgZone,
     @Inject(DOCUMENT) private document: Document,
     @Inject(WINDOW) private window: Window
   ) {
@@ -574,10 +577,6 @@ export class TextComponent implements AfterViewInit, OnDestroy {
     return this.id?.projectId ?? '';
   }
 
-  get userProjects(): string[] {
-    return this.currentUserDoc?.data?.sites[environment.siteId]?.projects ?? [];
-  }
-
   ngAfterViewInit(): void {
     this.onlineStatusService.onlineStatus$.pipe(quietTakeUntilDestroyed(this.destroyRef)).subscribe(async isOnline => {
       this.changeDetector.detectChanges();
@@ -684,6 +683,14 @@ export class TextComponent implements AfterViewInit, OnDestroy {
     this.onCreateSub?.unsubscribe();
     this.onDeleteSub?.unsubscribe();
     this.localSystemChangesSub?.unsubscribe();
+  }
+
+  /**
+   * Runs a handler for an ngx-quill output inside the Angular zone. ngx-quill emits its outputs from outside the zone,
+   * so without this, editor events would not trigger change detection.
+   */
+  protected inAngularZone<T extends unknown[]>(handler: (...args: T) => unknown, ...args: T): void {
+    this.ngZone.run(() => handler.apply(this, args));
   }
 
   onEditorCreated(editor: Quill): void {
@@ -1130,11 +1137,12 @@ export class TextComponent implements AfterViewInit, OnDestroy {
     if (this.id == null) throw new Error('Invalid state. id is null.');
     const id: TextDocId = this.id;
     this.project = undefined;
-    if (!this.userProjects?.includes(this.projectId)) {
+    // Waits for the current user doc, which may not have loaded yet when ngx-quill emits onEditorCreated
+    if (!(await this.permissionsService.isUserOnProject(id.projectId))) {
       this.loadingState = 'permission-denied';
       return false;
     }
-    const profileDoc: SFProjectProfileDoc = await this.projectService.getProfile(this.projectId);
+    const profileDoc: SFProjectProfileDoc = await this.projectService.getProfile(id.projectId);
     if (profileDoc.data == null) throw new Error('Failed to fetch project profile.');
     this.project = profileDoc.data;
     const chapterExists = this.project.texts.some(
@@ -2062,10 +2070,11 @@ export class TextComponent implements AfterViewInit, OnDestroy {
     if (this.id == null) {
       return;
     }
-    if (!this.userProjects?.includes(this.projectId)) {
+    const projectId: string = this.id.projectId;
+    if (!(await this.permissionsService.isUserOnProject(projectId))) {
       return;
     }
-    const project = (await this.projectService.getProfile(this.projectId)).data;
+    const project = (await this.projectService.getProfile(projectId)).data;
     if (project == null) {
       return;
     }

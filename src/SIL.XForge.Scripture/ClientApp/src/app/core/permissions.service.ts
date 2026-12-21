@@ -61,7 +61,7 @@ export class PermissionsService {
 
   async isUserOnProject(projectId: string): Promise<boolean> {
     const currentUserDoc = await this.userService.getCurrentUser();
-    return currentUserDoc?.data?.sites[environment.siteId].projects.includes(projectId) ?? false;
+    return currentUserDoc?.data?.sites[environment.siteId]?.projects.includes(projectId) ?? false;
   }
 
   async userHasParatextRoleOnProject(projectId: string): Promise<boolean> {

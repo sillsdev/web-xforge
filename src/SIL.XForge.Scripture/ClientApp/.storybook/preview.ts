@@ -1,4 +1,5 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
+import { provideZoneChangeDetection } from '@angular/core';
 import { getTestBed } from '@angular/core/testing';
 import { BrowserDynamicTestingModule, platformBrowserDynamicTesting } from '@angular/platform-browser-dynamic/testing';
 import { provideAnimations } from '@angular/platform-browser/animations';
@@ -91,6 +92,8 @@ export const decorators = [
   I18nStoryDecorator,
   applicationConfig({
     providers: [
+      // Angular is zoneless by default. Render stories with zone-based change detection, like the app (see main.ts).
+      provideZoneChangeDetection(),
       provideI18nStory(),
       provideAnimations(),
       provideUICommon(),

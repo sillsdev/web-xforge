@@ -156,6 +156,11 @@ describe('PermissionsService', () => {
     env.setCurrentUser('other');
 
     expect(await env.service.isUserOnProject('project01')).toBe(false);
+
+    env.setupUserWithNoSites('user03');
+    env.setCurrentUser('user03');
+
+    expect(await env.service.isUserOnProject('project01')).toBe(false);
   }));
 
   it('checks the project doc to determine if user has a Paratext role on the project', fakeAsync(async () => {
@@ -359,6 +364,11 @@ class TestEnvironment {
         }
       })
     });
+  }
+
+  /** Adds a user who has not been on any project on this site, so their user doc has no entry for the site. */
+  setupUserWithNoSites(userId: string): void {
+    this.realtimeService.addSnapshot<User>(UserDoc.COLLECTION, { id: userId, data: createTestUser({ sites: {} }) });
   }
 
   setProjectProfile(overrides?: RecursivePartial<SFProjectProfile>): void {

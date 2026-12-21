@@ -1,3 +1,4 @@
+import { OVERLAY_DEFAULT_CONFIG } from '@angular/cdk/overlay';
 import { EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatPaginatorIntl } from '@angular/material/paginator';
@@ -28,6 +29,13 @@ export function provideUICommon(): EnvironmentProviders {
     {
       provide: MAT_SELECT_CONFIG,
       useValue: { panelWidth: null }
+    },
+    {
+      // By default, overlays are shown as native popovers, which are above everything else on the page regardless of
+      // z-index, and select panels are placed next to their trigger instead of in the overlay container. Keep all
+      // overlays in the overlay container (see InAppRootOverlayContainer).
+      provide: OVERLAY_DEFAULT_CONFIG,
+      useValue: { usePopover: false }
     },
     ...(NgCircleProgressModule.forRoot({
       // Defaults
