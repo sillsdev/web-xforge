@@ -686,9 +686,8 @@ export class TextComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Runs a handler for an ngx-quill output inside the Angular zone. Since v30, ngx-quill creates the editor in
-   * afterNextRender (which runs outside the zone) and emits its outputs straight from Quill's listeners, so without this
-   * the handlers would run outside the zone and change detection would not follow editor events.
+   * Runs a handler for an ngx-quill output inside the Angular zone. ngx-quill emits its outputs from outside the zone,
+   * so without this, editor events would not trigger change detection.
    */
   protected inAngularZone<T extends unknown[]>(handler: (...args: T) => unknown, ...args: T): void {
     this.ngZone.run(() => handler.apply(this, args));

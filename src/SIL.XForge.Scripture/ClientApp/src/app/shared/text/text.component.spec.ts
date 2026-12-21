@@ -724,7 +724,7 @@ describe('TextComponent', () => {
       env.waitForEditor();
       const onSelectionChangedSpy = spyOn<any>(env.component, 'onSelectionChanged').and.callThrough();
       const localPresenceSubmitSpy = spyOn<any>(env.localPresenceDoc, 'submit').and.callThrough();
-      // Presence uses the user doc that the component already loaded
+      // Ignore calls made during setup, as presence should reuse the user doc that the component already loaded
       resetCalls(mockedUserService);
 
       env.component.editor?.setSelection(1, 1, 'user');

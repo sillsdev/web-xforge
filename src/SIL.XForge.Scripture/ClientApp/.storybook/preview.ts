@@ -92,8 +92,7 @@ export const decorators = [
   I18nStoryDecorator,
   applicationConfig({
     providers: [
-      // Since Angular 21, bootstrapApplication is zoneless unless told otherwise. Render stories with zone-based change
-      // detection, like the app (see main.ts).
+      // Angular is zoneless by default. Render stories with zone-based change detection, like the app (see main.ts).
       provideZoneChangeDetection(),
       provideI18nStory(),
       provideAnimations(),
