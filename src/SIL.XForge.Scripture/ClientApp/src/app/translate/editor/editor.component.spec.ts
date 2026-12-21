@@ -2572,7 +2572,7 @@ describe('EditorComponent', () => {
       env.wait();
       env.clickSegmentRef('verse_1_1');
 
-      // Clicking the footnote moves the selection into its verse while the footnote dialog is open
+      // In a browser, clicking a footnote also selects its verse, so simulate that while the dialog is open
       env.clickFootnote();
       env.clickSegmentRef('verse_1_3');
       expect(env.getSegmentElement('verse_1_3')!.classList).toContain('commenter-selection');
@@ -2580,7 +2580,7 @@ describe('EditorComponent', () => {
 
       env.closeFootnoteDialog();
       expect(window.getComputedStyle(env.insertNoteFab.nativeElement)['visibility']).toBe('visible');
-      // clicking the same verse again does not hide it
+      // Clicking the same verse again should not hide it
       env.clickSegmentRef('verse_1_3');
       expect(window.getComputedStyle(env.insertNoteFab.nativeElement)['visibility']).toBe('visible');
       env.dispose();

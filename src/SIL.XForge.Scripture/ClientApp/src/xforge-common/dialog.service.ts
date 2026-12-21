@@ -110,7 +110,7 @@ export class DialogService {
     return this.matDialog.openDialogs.length;
   }
 
-  /** Emits when the last open dialog closes, i.e. whenever `openDialogCount` returns to zero. */
+  /** Emits when the last open dialog closes, and immediately on subscription if no dialog is open. */
   get afterAllClosed(): Observable<void> {
     return this.matDialog.afterAllClosed;
   }
