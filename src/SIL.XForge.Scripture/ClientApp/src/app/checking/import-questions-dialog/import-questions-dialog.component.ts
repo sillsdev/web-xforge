@@ -694,13 +694,13 @@ export class ImportQuestionsDialogComponent implements OnDestroy {
 
   /** Handles a file that angular-file rejected because it does not match the accepted file extensions. */
   invalidFileSelected(invalidFiles: { file: File }[] | undefined): void {
-    // angular-file emits on every selection, with no items when the file was accepted
+    // angular-file emits on every selection, with undefined when the file was accepted
     const file: File | undefined = invalidFiles?.[0]?.file;
     if (file == null) return;
 
     this.questionSource = 'csv_file';
     this.invalidFileName = file.name;
-    // Excel files are only filtered out because they cannot be converted while offline
+    // Excel files are accepted when online, so being offline is the reason one was rejected
     this.errorState =
       this.isExcelFile(file) && !this.onlineStatusService.isOnline ? 'offline_conversion' : 'invalid_file_type';
   }
