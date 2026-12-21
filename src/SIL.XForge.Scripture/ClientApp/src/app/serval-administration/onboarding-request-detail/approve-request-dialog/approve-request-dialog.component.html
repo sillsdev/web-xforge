@@ -83,8 +83,10 @@
         }
       </app-notice>
     }
-    @if (trainingSources.hasError("trainingSourceCount")) {
-      <app-notice type="error" mode="outline">Select one or two training sources.</app-notice>
+    @if ((approveAttempted || trainingSources.touched) && trainingSources.hasError("trainingSourceCount")) {
+      <app-notice type="error" mode="outline" class="training-source-count-error">
+        Select one or two training sources.
+      </app-notice>
     }
   </form>
 </mat-dialog-content>

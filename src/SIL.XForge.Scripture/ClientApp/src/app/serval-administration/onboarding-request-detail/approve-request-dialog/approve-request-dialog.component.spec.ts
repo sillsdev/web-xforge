@@ -309,6 +309,23 @@ describe('ApproveRequestDialogComponent', () => {
         )
       ).once();
     });
+
+    it('waits for the admin to act before asking for training sources', () => {
+      const env = new TestEnvironment(UNCONNECTED_DEFAULTS_DATA);
+      expect(env.component.trainingSources.hasError('trainingSourceCount')).toBe(true);
+      expect(env.trainingSourceCountError).toBeNull();
+
+      env.approveButton.click();
+      env.fixture.detectChanges();
+      expect(env.trainingSourceCountError).not.toBeNull();
+    });
+
+    it('asks for training sources once the admin unchecks the last one', () => {
+      const env = new TestEnvironment();
+      env.component.toggleTrainingSource('ptid-A', false);
+      env.fixture.detectChanges();
+      expect(env.trainingSourceCountError).not.toBeNull();
+    });
   });
 
   describe('back translation section', () => {
@@ -418,6 +435,10 @@ class TestEnvironment {
 
   get draftingSourceRequiredMessage(): HTMLElement | null {
     return this.fixture.nativeElement.querySelector('.drafting-source-required');
+  }
+
+  get trainingSourceCountError(): HTMLElement | null {
+    return this.fixture.nativeElement.querySelector('.training-source-count-error');
   }
 
   get approveButton(): HTMLButtonElement {
