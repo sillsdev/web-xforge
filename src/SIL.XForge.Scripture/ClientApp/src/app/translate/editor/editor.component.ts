@@ -1549,16 +1549,16 @@ export class EditorComponent extends DataLoadingComponent implements OnDestroy, 
           content: result.noteContent,
           threadDataId: threadDataId,
           dataId: result.noteDataId,
-          // Save a new thread to the verse the dialog showed. insertNote() may have fallen back to the first verse
-          // of the chapter when no verse was selected.
+          // Not commenterSelectedVerseRef, which is undefined when no verse is selected and insertNote() falls back to
+          // the first verse of the chapter.
           verseRef,
           status: result.status
         });
       }
       this.toggleNoteThreadVerseRefs$.next();
     }
-    // Only restore the FAB if a verse is still selected. A note can be opened from a non-verse segment
-    // (e.g. a note on the book heading), which has no verse to attach a new note to.
+    // An existing note can be opened from a non-verse segment (e.g. the book heading), where there is no selected verse
+    // to add a new note to.
     if (this.isInsertNoteFabEnabled && this.commenterSelectedVerseRef != null) {
       this.setNoteFabVisibility('visible');
       this.positionInsertNoteFab();

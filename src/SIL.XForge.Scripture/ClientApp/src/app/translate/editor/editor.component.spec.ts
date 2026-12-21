@@ -3016,11 +3016,11 @@ describe('EditorComponent', () => {
       env.clickSegmentRef('s_1');
       expect(window.getComputedStyle(env.insertNoteFab.nativeElement)['visibility']).toBe('hidden');
 
-      // open and close the note on the title while the cursor is still in the title
+      // open and close the note on the title
       env.getNoteThreadIconElement('s_1', 'dataid07')!.click();
       env.wait();
       verify(mockedMatDialog.open(NoteDialogComponent, anything())).once();
-      // the dialog returns focus to the editor on close, so the cursor is back in the title
+      // simulate the dialog returning focus to the editor on close, which puts the cursor back in the title
       env.targetEditor.setSelection(env.component.target!.getSegmentRange('s_1')!.index, 0, 'silent');
       instance(mockedMatDialog).closeAll();
       env.wait();
