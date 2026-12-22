@@ -295,7 +295,7 @@ describe('NoteDialogComponent', () => {
     // RTL is detected and applied.
     expect(env.dialogContentArea.classes.rtl).toBeTrue();
     expect(env.dialogContentArea.classes.ltr).toBeUndefined();
-    // The whole note, including the author row, takes the project direction, not only its content
+    // The whole note, including the author row, takes the project direction
     const noteStyle: CSSStyleDeclaration = getComputedStyle(env.notes[0].nativeElement);
     expect(noteStyle.direction).toEqual('rtl');
     expect(noteStyle.flexDirection).toEqual('row-reverse');

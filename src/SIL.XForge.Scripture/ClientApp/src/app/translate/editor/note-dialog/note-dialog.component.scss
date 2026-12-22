@@ -52,9 +52,7 @@ h1 {
   .note {
     padding: 20px 0;
     display: flex;
-    // Reversed so the note icon and author sit at the end edge, under the edit and delete buttons. The
-    // direction is set on the whole note (not only its content) for RTL projects, so the author row is
-    // laid out in the same direction as the content even when the interface direction differs.
+    // Reversed so the note icon and author sit at the end edge, under the edit and delete buttons
     flex-direction: row-reverse;
     flex-wrap: wrap;
     .content {
@@ -107,6 +105,8 @@ h1 {
     direction: rtl;
   }
   .note {
+    // Set on the whole note, not just .content, so that the author row stays on the same side as the edit and
+    // delete buttons whatever the interface direction is
     direction: rtl;
   }
 }
