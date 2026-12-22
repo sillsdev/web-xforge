@@ -133,6 +133,8 @@ export class ApproveRequestDialogComponent {
     this.backTranslationLanguageMatchesTarget =
       data.backTranslation != null &&
       normalizeLanguageCodeToISO639_3(data.backTranslation.languageCode) === this.normalizedTargetLanguageCode;
+    // A requested project that isn't connected has no option. Leave the selection empty in that case, rather than falling
+    // back to another option, so the admin doesn't approve a source the requester never chose.
     const isOption = (options: SourceOption[], id: string): boolean => options.some(o => o.paratextId === id);
     const defaultDraftingSource = isOption(data.draftingSourceOptions, data.defaultDraftingSource)
       ? data.defaultDraftingSource
