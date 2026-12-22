@@ -39,13 +39,9 @@
 
         @if (!isAppOnline) {
           <app-notice type="error">{{ t("connect_to_the_internet") }}</app-notice>
-        }
-
-        @if (!canEditProject) {
+        } @else if (!canEditProject) {
           <app-notice type="error">{{ t("cannot_edit_project") }}</app-notice>
-        }
-
-        @if (projectSelectionForm.valid && !isLoadingProject && (targetProjectDoc$ | async); as projectDoc) {
+        } @else if (projectSelectionForm.valid && !isLoadingProject && (targetProjectDoc$ | async); as projectDoc) {
           @if (projectDoc?.data != null) {
             <app-notice [icon]="'verified'">
               {{
