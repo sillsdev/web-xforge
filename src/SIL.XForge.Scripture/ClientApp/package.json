@@ -76,7 +76,7 @@
     "ngx-transloco-markup": "^4.0.0",
     "ngx-transloco-markup-router-link": "^4.0.0",
     "ot-json0": "^1.1.0",
-    "papaparse": "^5.7.0",
+    "papaparse": "^5.7.2",
     "parchment": "^3.0.0",
     "process": "^0.11.10",
     "quill": "^2.0.3",
