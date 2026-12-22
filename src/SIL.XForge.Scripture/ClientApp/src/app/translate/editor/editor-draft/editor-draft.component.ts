@@ -431,7 +431,6 @@ export class EditorDraftComponent implements AfterViewInit, OnChanges {
       );
     } catch (err) {
       draftApplyProgress.unsubscribe();
-      this.draftCheckState = previousState;
       if (err instanceof CommandError && err.code === CommandErrorCode.Forbidden) {
         this.noticeService.showError(this.i18n.translateStatic('editor_draft_tab.permission_error'));
       } else {
@@ -443,6 +442,8 @@ export class EditorDraftComponent implements AfterViewInit, OnChanges {
           );
         }
       }
+    } finally {
+      this.draftCheckState = previousState;
     }
   }
 

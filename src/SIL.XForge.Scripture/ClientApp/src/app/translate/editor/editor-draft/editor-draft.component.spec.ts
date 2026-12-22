@@ -745,7 +745,7 @@ describe('EditorDraftComponent', () => {
 
       resolveRequest('build01');
       tick();
-      expect(component.draftCheckState).toEqual('draft-applying');
+      expect(component.draftCheckState).toEqual('draft-present');
       flush();
     }));
 
