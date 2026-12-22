@@ -409,6 +409,10 @@ export class EditorDraftComponent implements AfterViewInit, OnChanges {
       }
     }
 
+    // Immediately update the UI when the draft is applied (disable the button) rather than waiting on the network
+    const previousState: typeof this.draftCheckState = this.draftCheckState;
+    this.draftCheckState = 'draft-applying';
+
     // Listen for progress until the draft has been applied
     const projectId: string = this.textDocId.projectId;
     const scriptureRange: string = Canon.bookNumberToId(this.textDocId.bookNum) + ' ' + this.textDocId.chapterNum;
@@ -417,18 +421,17 @@ export class EditorDraftComponent implements AfterViewInit, OnChanges {
       .pipe(quietTakeUntilDestroyed(this.destroyRef))
       .subscribe(draftApplyState => this.updateDraftApplyState(projectId, draftApplyState));
 
-    await this.draftNotificationService.whenListening(projectId);
-
     try {
+      await this.draftNotificationService.whenListening(projectId);
       await this.projectService.onlineApplyPreTranslationToProject(
         this.textDocId.projectId,
         scriptureRange,
         this.textDocId.projectId,
         new Date(this.selectedRevision.timestamp)
       );
-      this.draftCheckState = 'draft-applying';
     } catch (err) {
       draftApplyProgress.unsubscribe();
+      this.draftCheckState = previousState;
       if (err instanceof CommandError && err.code === CommandErrorCode.Forbidden) {
         this.noticeService.showError(this.i18n.translateStatic('editor_draft_tab.permission_error'));
       } else {

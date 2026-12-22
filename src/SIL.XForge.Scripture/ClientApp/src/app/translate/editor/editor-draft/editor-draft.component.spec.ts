@@ -716,6 +716,66 @@ describe('EditorDraftComponent', () => {
       flush();
     }));
 
+    it('should immediately set applying state while the request is pending', fakeAsync(() => {
+      const testProjectDoc: SFProjectProfileDoc = {
+        data: createTestProjectProfile()
+      } as SFProjectProfileDoc;
+      when(mockDraftGenerationService.getGeneratedDraftHistory(anything(), anything(), anything())).thenReturn(
+        of(draftHistory)
+      );
+      when(mockActivatedProjectService.changes$).thenReturn(of(testProjectDoc));
+      when(mockDialogService.confirm(anything(), anything())).thenResolve(true);
+      spyOn<any>(component, 'getTargetOps').and.returnValue(of(targetDelta.ops));
+
+      fixture.detectChanges();
+      tick(EDITOR_READY_TIMEOUT);
+      component.draftText.editor?.setContents(draftDelta);
+
+      // Simulate a slow connection where the request does not complete
+      let resolveRequest!: (buildId: string) => void;
+      when(
+        mockSFProjectService.onlineApplyPreTranslationToProject(anything(), anything(), anything(), anything())
+      ).thenReturn(new Promise<string>(resolve => (resolveRequest = resolve)));
+
+      expect(component.draftCheckState).toEqual('draft-present');
+      component.applyDraft();
+      tick();
+
+      expect(component.draftCheckState).toEqual('draft-applying');
+
+      resolveRequest('build01');
+      tick();
+      expect(component.draftCheckState).toEqual('draft-applying');
+      flush();
+    }));
+
+    it('should restore state if applying a draft fails', fakeAsync(() => {
+      const testProjectDoc: SFProjectProfileDoc = {
+        data: createTestProjectProfile()
+      } as SFProjectProfileDoc;
+      when(mockDraftGenerationService.getGeneratedDraftHistory(anything(), anything(), anything())).thenReturn(
+        of(draftHistory)
+      );
+      when(mockActivatedProjectService.changes$).thenReturn(of(testProjectDoc));
+      when(mockDialogService.confirm(anything(), anything())).thenResolve(true);
+      spyOn<any>(component, 'getTargetOps').and.returnValue(of(targetDelta.ops));
+
+      fixture.detectChanges();
+      tick(EDITOR_READY_TIMEOUT);
+      component.draftText.editor?.setContents(draftDelta);
+
+      when(
+        mockSFProjectService.onlineApplyPreTranslationToProject(anything(), anything(), anything(), anything())
+      ).thenReject(new CommandError(CommandErrorCode.Other, '504 Gateway Timeout'));
+
+      expect(component.draftCheckState).toEqual('draft-present');
+      // The error is thrown and the apply draft will fail
+      component.applyDraft();
+      tick();
+      expect(component.draftCheckState).toEqual('draft-present');
+      flush();
+    }));
+
     it('should show snackbar if applying a draft fails', fakeAsync(() => {
       const testProjectDoc: SFProjectProfileDoc = {
         data: createTestProjectProfile()
