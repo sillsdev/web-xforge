@@ -409,6 +409,8 @@ describe('ImportQuestionsDialogComponent', () => {
     env.selectFileWithContents([['Reference', 'Questions'], ...genQuestions, ...matQuestions], 'test.xlsx');
 
     expect(env.component.errorState).toBe('offline_conversion');
+    env.click(env.backButton);
+    expect(env.component.status).toBe('initial');
   }));
 
   it('does not import exact duplicate questions from a CSV file', fakeAsync(() => {
@@ -503,6 +505,8 @@ describe('ImportQuestionsDialogComponent', () => {
     verify(mockedCsvService.convert(anything())).never();
     // The dialog actions are only shown once a question source is chosen, so this checks it was set
     expect(env.closeButton).toBeTruthy();
+    env.click(env.backButton);
+    expect(env.component.status).toBe('initial');
   }));
 
   it('accepts a CSV file selected through the file picker', fakeAsync(() => {

@@ -567,6 +567,7 @@ export class ImportQuestionsDialogComponent implements OnDestroy {
   }
 
   reset(): void {
+    this.loading = false;
     this.showParatextTagSelector = false;
     this.questionSource = null;
     this.errorState = undefined;
@@ -716,6 +717,7 @@ export class ImportQuestionsDialogComponent implements OnDestroy {
     let result: string[][];
     if (this.isExcelFile(file)) {
       if (!this.onlineStatusService.isOnline) {
+        this.questionSource = 'csv_file';
         this.errorState = 'offline_conversion';
         return;
       }

@@ -328,7 +328,12 @@
           {{ t("next") }}
         </button>
       }
-      @if (status === "filter_questions" || status === "file_import_errors" || status === "invalid_file_type") {
+      @if (
+        status === "filter_questions" ||
+        status === "file_import_errors" ||
+        status === "invalid_file_type" ||
+        status === "offline_conversion"
+      ) {
         <button mat-button (click)="reset()">
           {{ t("back") }}
         </button>
