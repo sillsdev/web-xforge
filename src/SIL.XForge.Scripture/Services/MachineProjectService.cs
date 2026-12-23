@@ -1480,29 +1480,41 @@ public class MachineProjectService(
             .. project.TranslateConfig.DraftConfig.DraftingSources.Select(s => s.ProjectRef),
         ];
 
-        // If the base project is present, upload it for versification reference.
-        if (!string.IsNullOrEmpty(project.TranslateConfig.BaseProject?.ParatextId))
+        // Upload any base projects for versification
+        string[] projectIds = [project.Id, .. sourceProjectIds];
+        foreach (string projectId in projectIds)
         {
-            SFProject? baseProject = await realtimeService
+            SFProject? sourceProject = await realtimeService
                 .QuerySnapshots<SFProject>()
-                .FirstOrDefaultAsync(
-                    p => p.ParatextId == project.TranslateConfig.BaseProject.ParatextId,
-                    cancellationToken
-                );
-            if (baseProject is not null)
+                .FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
+            if (!string.IsNullOrEmpty(sourceProject?.TranslateConfig.BaseProject?.ParatextId))
             {
-                // If there is no writing system, or the project is not on disk, we cannot upload the project to Serval
-                string baseProjectPath = Path.Join(siteOptions.Value.SiteDir, "sync", baseProject.ParatextId, "target");
-                if (
-                    !string.IsNullOrWhiteSpace(baseProject.WritingSystem.Tag)
-                    && fileSystemService.DirectoryExists(baseProjectPath)
-                )
+                SFProject? baseProject = await realtimeService
+                    .QuerySnapshots<SFProject>()
+                    .FirstOrDefaultAsync(
+                        p => p.ParatextId == sourceProject.TranslateConfig.BaseProject.ParatextId,
+                        cancellationToken
+                    );
+                if (baseProject is not null)
                 {
-                    projects.Add((baseProject.Id, baseProject.ParatextId, baseProject.WritingSystem.Tag));
+                    // If there is no writing system, or the project is not on disk, we cannot upload the project to Serval
+                    string baseProjectPath = Path.Join(
+                        siteOptions.Value.SiteDir,
+                        "sync",
+                        baseProject.ParatextId,
+                        "target"
+                    );
+                    if (
+                        !string.IsNullOrWhiteSpace(baseProject.WritingSystem.Tag)
+                        && fileSystemService.DirectoryExists(baseProjectPath)
+                    )
+                    {
+                        projects.Add((baseProject.Id, baseProject.ParatextId, baseProject.WritingSystem.Tag));
 
-                    // Include the base project in the source project ids. Although it will not be used for drafting,
-                    // it will be used for versification reference for the target project.
-                    sourceProjectIds.Add(baseProject.Id);
+                        // Include the base project in the source project ids. Although it will not be used for drafting,
+                        // it will be used for versification reference for the target project.
+                        sourceProjectIds.Add(baseProject.Id);
+                    }
                 }
             }
         }
