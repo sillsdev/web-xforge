@@ -1,7 +1,9 @@
 <ng-container *transloco="let t; read: 'connect_project'">
   <h1>{{ t("connect_paratext_project") }}</h1>
   @if (!isAppOnline) {
-    <span class="offline-text"> {{ t("connect_network_to_connect_project") }} </span>
+    <app-notice class="offline-notice" type="error" icon="cloud_off">{{
+      t("connect_network_to_connect_project")
+    }}</app-notice>
   }
   <div class="content">
     @switch (state) {

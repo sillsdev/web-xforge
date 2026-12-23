@@ -368,7 +368,7 @@ class TestEnvironment {
   }
 
   get emailSharingOfflineMessage(): DebugElement {
-    return this.fetchElement('.offline-text');
+    return this.fetchElement('.offline-notice');
   }
 
   get roleField(): DebugElement {

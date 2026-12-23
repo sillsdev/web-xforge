@@ -20,7 +20,7 @@
       </app-notice>
     }
     @if (form.disabled) {
-      <span class="offline-text">{{ t("offline") }}</span>
+      <app-notice class="offline-notice" type="error" icon="cloud_off">{{ t("offline") }}</app-notice>
     }
     <h3>{{ t("roles") }}</h3>
     <mat-radio-group class="roleOptions" formControlName="roles">

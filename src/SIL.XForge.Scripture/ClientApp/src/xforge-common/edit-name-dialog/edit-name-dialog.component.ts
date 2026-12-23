@@ -18,6 +18,7 @@ import { CdkScrollable } from '@angular/cdk/scrolling';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatButton } from '@angular/material/button';
+import { NoticeComponent } from '../../app/shared/notice/notice.component';
 export interface EditNameDialogResult {
   displayName: string;
 }
@@ -38,7 +39,8 @@ export interface EditNameDialogResult {
     ReactiveFormsModule,
     MatDialogActions,
     MatButton,
-    MatDialogClose
+    MatDialogClose,
+    NoticeComponent
   ]
 })
 export class EditNameDialogComponent {

@@ -90,10 +90,6 @@ as-split > .as-split-gutter .as-split-gutter-icon {
   transition: color 0.15s;
 }
 
-.offline-text {
-  color: var(--sf-error-color);
-}
-
 // Error message text that is not inside a mat-form-field (mat-error is only styled within mat-form-field)
 .error-text {
   display: block;

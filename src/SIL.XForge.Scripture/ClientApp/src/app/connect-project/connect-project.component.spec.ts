@@ -432,7 +432,7 @@ class TestEnvironment {
   }
 
   get offlineMessage(): DebugElement {
-    return this.fixture.debugElement.query(By.css('.offline-text'));
+    return this.fixture.debugElement.query(By.css('.offline-notice'));
   }
 
   set onlineStatus(hasConnection: boolean) {

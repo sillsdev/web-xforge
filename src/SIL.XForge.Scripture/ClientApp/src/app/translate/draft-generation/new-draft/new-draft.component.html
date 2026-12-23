@@ -385,7 +385,7 @@
       }
 
       @if (!onlineStatusService.isOnline) {
-        <span class="offline-text">{{ t("offline_message") }}</span>
+        <app-notice class="offline-notice" type="error" icon="cloud_off">{{ t("offline_message") }}</app-notice>
       }
     }
 

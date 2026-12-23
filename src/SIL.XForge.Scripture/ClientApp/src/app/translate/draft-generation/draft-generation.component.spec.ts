@@ -248,7 +248,7 @@ describe('DraftGenerationComponent', () => {
     }
 
     get offlineTextElement(): HTMLElement | null {
-      return (this.fixture.nativeElement as HTMLElement).querySelector('.offline-text');
+      return (this.fixture.nativeElement as HTMLElement).querySelector('.offline-notice');
     }
 
     get translationEngineButton(): HTMLElement | null {
