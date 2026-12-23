@@ -52,6 +52,18 @@ describe('LynxInsightActionPromptComponent', () => {
 
     expect(env.promptStyle.left).toBe('591px');
   });
+
+  it('keeps the prompt position when the editor is hidden', async () => {
+    env = new TestEnvironment();
+    await env.settle();
+    expect(env.promptStyle.left).toBe('391px');
+
+    // Like switching to another tab in the same pane
+    env.editorRoot.style.display = 'none';
+    await env.settle();
+
+    expect(env.promptStyle.left).toBe('391px');
+  });
 });
 
 class TestEnvironment {

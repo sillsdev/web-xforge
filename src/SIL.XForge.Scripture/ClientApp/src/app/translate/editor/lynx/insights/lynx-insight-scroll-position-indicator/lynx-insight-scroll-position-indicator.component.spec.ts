@@ -79,6 +79,19 @@ describe('LynxInsightScrollPositionIndicatorComponent', () => {
 
     expect(env.markerPositions).toEqual(['12.5%']);
   });
+
+  it('keeps the marker positions when the editor is hidden', async () => {
+    env = new TestEnvironment();
+    env.init();
+    await env.settle();
+    expect(env.markerPositions).toEqual(['25%']);
+
+    // Like switching to another tab in the same pane
+    env.editorRoot.style.display = 'none';
+    await env.settle();
+
+    expect(env.markerPositions).toEqual(['25%']);
+  });
 });
 
 class TestEnvironment {

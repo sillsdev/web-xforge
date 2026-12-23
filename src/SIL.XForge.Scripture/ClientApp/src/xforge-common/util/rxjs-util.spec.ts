@@ -88,9 +88,9 @@ describe('fromElementResize', () => {
   }
 
   /** Waits for a ResizeObserver notification and for the debounce after it to pass. */
-  async function settle(): Promise<void> {
+  async function settle(debounceToWaitForMs: number = debounceMs): Promise<void> {
     await nextFrames();
-    await new Promise(resolve => setTimeout(resolve, debounceMs + 50));
+    await new Promise(resolve => setTimeout(resolve, debounceToWaitForMs + 50));
   }
 
   it('should emit when the element is resized without the window being resized', async () => {
@@ -107,9 +107,11 @@ describe('fromElementResize', () => {
   });
 
   it('should emit once when the element is resized over several frames', async () => {
+    // Much longer than the frames between resizes, so that slow frames do not let the debounce pass during the resizing
+    const longDebounceMs = 500;
     let emissionCount = 0;
-    const subscription = fromElementResize(element, ngZone, debounceMs).subscribe(() => emissionCount++);
-    await settle();
+    const subscription = fromElementResize(element, ngZone, longDebounceMs).subscribe(() => emissionCount++);
+    await settle(longDebounceMs);
     const emissionCountBeforeResize = emissionCount;
 
     // Like a pane being dragged: a new size on each frame
@@ -117,9 +119,41 @@ describe('fromElementResize', () => {
       element.style.width = `${width}px`;
       await nextFrames();
     }
-    await settle();
+    await settle(longDebounceMs);
 
     expect(emissionCount).toBe(emissionCountBeforeResize + 1);
+    subscription.unsubscribe();
+  });
+
+  it('should not emit when the element is hidden, but emit when it is shown again', async () => {
+    let emissionCount = 0;
+    const subscription = fromElementResize(element, ngZone, debounceMs).subscribe(() => emissionCount++);
+    await settle();
+    const emissionCountBeforeHiding = emissionCount;
+
+    element.style.display = 'none';
+    await settle();
+    expect(emissionCount).toBe(emissionCountBeforeHiding);
+
+    element.style.display = '';
+    await settle();
+    expect(emissionCount).toBe(emissionCountBeforeHiding + 1);
+    subscription.unsubscribe();
+  });
+
+  it('should not emit for a resize when the element is hidden before the debounce has passed', async () => {
+    const longDebounceMs = 500;
+    let emissionCount = 0;
+    const subscription = fromElementResize(element, ngZone, longDebounceMs).subscribe(() => emissionCount++);
+    await settle(longDebounceMs);
+    const emissionCountBeforeResize = emissionCount;
+
+    element.style.width = '300px';
+    await nextFrames();
+    element.style.display = 'none';
+    await settle(longDebounceMs);
+
+    expect(emissionCount).toBe(emissionCountBeforeResize);
     subscription.unsubscribe();
   });
 
