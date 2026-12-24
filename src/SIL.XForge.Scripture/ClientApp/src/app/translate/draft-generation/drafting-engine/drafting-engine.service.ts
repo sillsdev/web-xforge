@@ -32,9 +32,14 @@ export class DraftingEngineService {
     return this.availability.selectedEngine;
   }
 
-  /** Returns a value indicating whether the selected engine support per-chapter drafting. */
+  /** Returns a value indicating whether the selected engine supports per-chapter drafting. */
   get selectedEngineSupportsPerChapterDrafting(): boolean {
     return this.availability.selectedEngine === DraftingEngine.Llm;
+  }
+
+  /** Returns a value indicating whether the selected engine uses an LLM */
+  get selectedEngineUsesLlm(): boolean {
+    return SELECTABLE_DRAFTING_ENGINE_INFO[this.selectedEngine].usesLlm;
   }
 
   /** How the project's selected engine is described to the project's users. */
@@ -53,6 +58,12 @@ export class DraftingEngineService {
    */
   get pagePath(): string {
     return `/projects/${this.activatedProject.projectId ?? ''}/draft-generation/translation-engine`;
+  }
+
+  buildSupportsQuoteDenormalization(build: BuildDto | undefined): boolean {
+    const engine: DraftingEngine | undefined = buildDraftingEngine(build);
+    if (engine == null) return true;
+    return DRAFTING_ENGINE_INFO[engine].supportsQuoteDenormalization;
   }
 
   /**
