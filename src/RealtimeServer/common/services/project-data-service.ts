@@ -1,5 +1,6 @@
 import ShareDB from 'sharedb';
-import { ConnectSession } from '../connect-session';
+import { AnyOp } from 'sharedb/lib/ot';
+import { ConnectSession, getConnectSession } from '../connect-session';
 import { MigrationConstructor } from '../migration';
 import { OwnedData } from '../models/owned-data';
 import { Project } from '../models/project';
@@ -385,21 +386,22 @@ export abstract class ProjectDataService<T extends ProjectData> extends JsonDocS
   }
 
   private async handleApply(context: ShareDB.middleware.SubmitContext): Promise<void> {
-    const connectSession: ConnectSession | undefined = context.agent?.connectSession;
+    const connectSession: ConnectSession | undefined = getConnectSession(context.agent);
     if (connectSession == null) {
       throw new Error('Op reached has no associated connection session.');
     }
-    if (context.op.del != null) {
+    const submittedOp: AnyOp = context.op;
+    if (submittedOp.del != null) {
       const domain = this.getUpdatedDomain([], context.snapshot!.data);
       if (domain != null) {
         await this.onBeforeDelete(connectSession.userId, context.id, domain.projectDomain, context.snapshot!.data);
       }
       // A malformed op is left for JSON0 to refuse when it applies it, rather than examined here, where reading it
       // would throw before it is refused
-    } else if (isComponentList(context.op.op) && context.op.op.some(op => (op as ShareDB.ListDeleteOp).ld != null)) {
+    } else if (isComponentList(submittedOp.op) && submittedOp.op.some(op => (op as ShareDB.ListDeleteOp).ld != null)) {
       // The deleted entities are kept for "onDelete", as JSON0 does not check that an op's "ld" is the entity it deletes
       const deletedEntities = new Map<ShareDB.Op, OwnedData>();
-      for (const { op, doc } of this.opsWithDocs(context.snapshot!.data, context.op.op)) {
+      for (const { op, doc } of this.opsWithDocs(context.snapshot!.data, submittedOp.op)) {
         if ((op as ShareDB.ListDeleteOp).ld != null) {
           deletedEntities.set(op, this.deepGet(op.p, doc));
         }
@@ -409,22 +411,23 @@ export abstract class ProjectDataService<T extends ProjectData> extends JsonDocS
   }
 
   private async handleAfterSubmit(context: ShareDB.middleware.SubmitContext): Promise<void> {
-    const connectSession: ConnectSession | undefined = context.agent?.connectSession;
+    const connectSession: ConnectSession | undefined = getConnectSession(context.agent);
     if (connectSession == null) {
       throw new Error('Op reached has no associated connection session.');
     }
-    if (context.op.create != null) {
-      const domain = this.getUpdatedDomain([], context.op.create.data);
+    const submittedOp: AnyOp = context.op;
+    if (submittedOp.create != null) {
+      const domain = this.getUpdatedDomain([], submittedOp.create.data);
       if (domain != null) {
-        await this.onInsert(connectSession.userId, context.id, domain.projectDomain, context.op.create.data);
+        await this.onInsert(connectSession.userId, context.id, domain.projectDomain, submittedOp.create.data);
       }
-    } else if (context.op.del != null) {
+    } else if (submittedOp.del != null) {
       const domain = this.getUpdatedDomain([], context.snapshot!.data);
       if (domain != null) {
         await this.onDelete(connectSession.userId, context.id, domain.projectDomain, context.snapshot!.data);
       }
-    } else if (context.op.op != null) {
-      for (const op of context.op.op) {
+    } else if (submittedOp.op != null) {
+      for (const op of submittedOp.op) {
         const domain = this.getUpdatedDomain(op.p, context.snapshot!.data);
         if (domain == null) {
           return;

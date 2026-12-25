@@ -1,6 +1,5 @@
 import { Observable } from 'rxjs';
-import { OTType } from 'sharedb/lib/client';
-import { Presence } from 'sharedb/lib/sharedb';
+import { IngestibleSnapshot, Presence, Type } from 'sharedb/lib/sharedb';
 import { Snapshot } from './models/snapshot';
 import { QueryParameters } from './query-parameters';
 
@@ -23,8 +22,10 @@ export abstract class RealtimeRemoteStore {
 export interface RealtimeDocAdapter {
   readonly id: string;
   readonly data?: any;
-  readonly version: number;
-  readonly type?: OTType;
+  /** Null until the doc has been loaded, or if it was created locally and the server has not yet accepted it. */
+  readonly version: number | null;
+  /** Null when the doc does not exist or has not been loaded. */
+  readonly type?: Type | null;
   readonly pendingOps: any[];
   readonly subscribed: boolean;
   readonly collection: string;
@@ -44,7 +45,7 @@ export interface RealtimeDocAdapter {
 
   create(data: any, type?: string): Promise<void>;
   fetch(): Promise<void>;
-  ingestSnapshot(snapshot: Snapshot): Promise<void>;
+  ingestSnapshot(snapshot: IngestibleSnapshot): Promise<void>;
   subscribe(): Promise<void>;
   submitOp(op: any, source?: any): Promise<void>;
   exists(): Promise<boolean>;

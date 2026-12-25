@@ -1,6 +1,6 @@
 import ShareDB from 'sharedb';
-import { Connection, Doc, OTType, Query } from 'sharedb/lib/client';
-import { Snapshot } from 'sharedb/lib/common';
+import { Connection, Doc, Query } from 'sharedb/lib/client';
+import { OTType, Snapshot } from 'sharedb/lib/sharedb';
 import { SystemRole } from '../models/system-role';
 import { RealtimeServer, XF_ROLE_CLAIM, XF_USER_ID_CLAIM } from '../realtime-server';
 import { Json0OpBuilder } from './json0-op-builder';
@@ -125,10 +125,12 @@ export async function submitOpData(
 ): Promise<void> {
   // Fetching the doc makes sure that the connection has its session
   await fetchDoc(conn, collection, id);
-  // ShareDB.connect stores the agent on the connection, which the typings do not declare
-  const agent: ShareDB.Agent = (conn as Connection & { agent: ShareDB.Agent }).agent;
+  const agent: ShareDB.Agent | null = conn.agent;
+  if (agent == null) {
+    throw new Error('The connection has no agent.');
+  }
   return new Promise((resolve, reject) =>
-    server.submit(agent, collection, id, { op: opData } as ShareDB.RawOp, {}, err => {
+    server.submit(agent, collection, id, { op: opData }, {}, err => {
       if (err == null) {
         resolve();
       } else {

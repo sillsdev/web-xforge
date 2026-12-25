@@ -36,14 +36,14 @@ importers:
         specifier: ^4.1.0
         version: 4.1.0
       sharedb:
-        specifier: ^8.0.0
-        version: 8.0.0
+        specifier: ^9.0.0
+        version: 9.0.0
       sharedb-access:
         specifier: ^5.0.0
         version: 5.0.0
       sharedb-mongo:
-        specifier: ^6.0.4
-        version: 6.0.4(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10)
+        specifier: ^6.0.6
+        version: 6.0.6(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10)
       socket.io-client:
         specifier: ^4.8.4
         version: 4.8.4
@@ -70,8 +70,8 @@ importers:
         specifier: ^17.0.35
         version: 17.0.35
       sharedb-mingo-memory:
-        specifier: ^5.0.3
-        version: 5.0.3(sharedb@8.0.0)
+        specifier: ^5.0.4
+        version: 5.0.4(sharedb@9.0.0)
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@16.18.126)(typescript@5.9.3)
@@ -539,16 +539,16 @@ packages:
   sharedb-access@5.0.0:
     resolution: {integrity: sha512-qXMZp/gA8ANLeWA4ChSwIv7DSJt9JLXX8lQWEFXFINT0/D+anX1s6U7+BR1DU1DWg5wy3mtgfFLGLIcZhNzsVw==}
 
-  sharedb-mingo-memory@5.0.3:
-    resolution: {integrity: sha512-5BsR2/zkhZX8kAlnkGfdA6p2CVkGfH6hWqhsLMiaTCBB53lFe+9vlO9+rSVU+xBukwRcR4WdwwyXYgPUx+Cp7A==}
+  sharedb-mingo-memory@5.0.4:
+    resolution: {integrity: sha512-VZ8b+Ynl5rI1YB2jff+VglIwmelYTatxX9Mohz9t1YUsy/ZyGMmdZ4pXtpQMo1LE7EQsUjDdRyJ3FNZPgeq/Ag==}
     peerDependencies:
-      sharedb: '>=1.0.0-beta <9'
+      sharedb: '>=1.0.0-beta <10 || ^9.0.0-beta.0'
 
-  sharedb-mongo@6.0.4:
-    resolution: {integrity: sha512-+xwtkCT5rtKgljiRNoOK187xsBaasuxenvVoDXgmtLY2d0OfaGkT8N7UxgyQs+PCJW14LfoF7J0nckY79VfA+A==}
+  sharedb-mongo@6.0.6:
+    resolution: {integrity: sha512-sY6CrKZphZmQnDg/cvYtWGmxT0I64vpJNgIEmNoKy4I+GxvqvgPnlO0fybRhlPsk9a/7dj++LUJUpSU9WkJnKQ==}
 
-  sharedb@8.0.0:
-    resolution: {integrity: sha512-Ft6ZWlR6J8y/rsFCXtoG0NgkFBpFYvXBOPELfLFZDlr0EFFIYfl5bz/a8e21g98saVQsR3cKQYeUPK+LaJ+mfQ==}
+  sharedb@9.0.0:
+    resolution: {integrity: sha512-Th1PswyqzN8lkvpDDvTzstzqs3JgpR8r/qg0UiJElS+TrEuiNtpH+KQskabidhskPIjnyPdPuNFO6HD1PeAWfQ==}
 
   smart-buffer@4.2.0:
     resolution: {integrity: sha512-94hK0Hh8rPqQl2xXc3HsaBoOXKV20MToPkcXvwbISWLEs+64sBq5kFgn2kJDHb1Pry9yrP0dxrCI9RRci7RXKg==}
@@ -1186,17 +1186,17 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  sharedb-mingo-memory@5.0.3(sharedb@8.0.0):
+  sharedb-mingo-memory@5.0.4(sharedb@9.0.0):
     dependencies:
       lodash.clonedeep: 4.5.0
       lodash.isobject: 3.0.2
       mingo: 7.2.6
-      sharedb: 8.0.0
+      sharedb: 9.0.0
 
-  sharedb-mongo@6.0.4(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10):
+  sharedb-mongo@6.0.6(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10):
     dependencies:
       mongodb: 7.10.0(@aws-sdk/credential-providers@3.1141.0)(socks@2.8.10)
-      sharedb: 8.0.0
+      sharedb: 9.0.0
     transitivePeerDependencies:
       - '@aws-sdk/credential-providers'
       - '@mongodb-js/zstd'
@@ -1206,7 +1206,7 @@ snapshots:
       - snappy
       - socks
 
-  sharedb@8.0.0:
+  sharedb@9.0.0:
     dependencies:
       arraydiff: 0.1.3
       async: 3.2.6

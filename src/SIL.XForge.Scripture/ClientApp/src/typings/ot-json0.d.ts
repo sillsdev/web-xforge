@@ -1,8 +1,8 @@
 /** See https://github.com/ottypes/json0 */
 declare module 'ot-json0' {
-  import { OTType } from 'sharedb/lib/client';
+  import { Type } from 'sharedb/lib/sharedb';
 
-  export let type: OTType;
+  export let type: Type & { name: string };
 
   export type OtJson0Op = OtJson0OpNumber | OtJson0OpList | OtJson0OpObject | OtJson0OpSubtype | OtJson0OpString;
 

@@ -4,7 +4,7 @@ import ShareDBMingo from 'sharedb-mingo-memory';
 import { Doc, Op } from 'sharedb/lib/client';
 import { anything, instance, mock, verify, when } from 'ts-mockito';
 import { ActivityLogger } from './activity-logger';
-import { ConnectSession } from './connect-session';
+import { ConnectSession, getConnectSession } from './connect-session';
 import { MetadataDB } from './metadata-db';
 import { DocMigration, Migration } from './migration';
 import { Project } from './models/project';
@@ -28,7 +28,8 @@ import {
   fetchSnapshotByTimestamp,
   flushPromises,
   submitJson0Op,
-  submitOp
+  submitOp,
+  submitOpData
 } from './utils/test-utils';
 
 const PROJECTS_COLLECTION = 'projects';
@@ -149,7 +150,7 @@ describe('RealtimeServer', () => {
     await env.createData();
     let session: ConnectSession;
     env.server.use('submit', (context, callback) => {
-      session = context.agent?.connectSession as ConnectSession;
+      session = getConnectSession(context.agent) as ConnectSession;
       callback();
     });
 
@@ -165,7 +166,7 @@ describe('RealtimeServer', () => {
     await env.createData();
     let session: ConnectSession | undefined;
     env.server.use('submit', (context, callback) => {
-      session = context.agent?.connectSession;
+      session = getConnectSession(context.agent);
       callback();
     });
 
@@ -432,6 +433,20 @@ describe('RealtimeServer', () => {
         }
       ])
     ).rejects.toThrow('Invalid operation data');
+  });
+
+  it('refuses a list move whose destination would reach an object prototype', async () => {
+    const env = new TestEnvironment();
+    await env.createData();
+
+    const userConn = clientConnect(env.server, 'user01');
+    // Transforming another op against this one would copy the destination into that op's path
+    await expect(
+      submitOpData(env.server, userConn, USERS_COLLECTION, 'user01', [
+        { p: ['sites', 'sf', 'projects', 0], lm: '__proto__' }
+      ])
+    ).rejects.toThrow('Invalid path segment');
+    expect(env.db.ops[USERS_COLLECTION]['user01'].length).toEqual(1);
   });
 
   it('data validation allows replacing arrays', async () => {
