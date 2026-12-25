@@ -684,6 +684,14 @@ export class EditorComponent extends DataLoadingComponent implements OnDestroy, 
         this.positionInsertNoteFab();
       });
 
+    // Selecting a verse while a dialog is open hides the FAB, and some dialogs (such as the footnote dialog) do not
+    // restore it when they close. Clicking the selected verse again would not bring it back, so restore it here.
+    this.dialogService.afterAllClosed.pipe(quietTakeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.isInsertNoteFabEnabled && this.commenterSelectedVerseRef != null) {
+        this.setNoteFabVisibility('visible');
+      }
+    });
+
     combineLatest([
       this.activatedRoute.params.pipe(filter(params => params['projectId'] != null && params['bookId'] != null)),
       this.targetTextComponent!.changes
