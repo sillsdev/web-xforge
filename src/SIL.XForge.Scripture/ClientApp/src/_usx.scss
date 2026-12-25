@@ -377,11 +377,13 @@ usx-char {
     color: #5faa5f;
     top: -0.5em;
     position: relative;
-    &:before {
-      content: '(';
-    }
-    &:after {
-      content: ')';
+    &:not([data-bracketed]) {
+      &:before {
+        content: '(';
+      }
+      &:after {
+        content: ')';
+      }
     }
   }
 }
@@ -419,12 +421,6 @@ usx-verse {
       color: #5faa5f;
       top: -0.25em;
       position: relative;
-      &:before {
-        content: '(';
-      }
-      &:after {
-        content: ')';
-      }
     }
   }
 }
