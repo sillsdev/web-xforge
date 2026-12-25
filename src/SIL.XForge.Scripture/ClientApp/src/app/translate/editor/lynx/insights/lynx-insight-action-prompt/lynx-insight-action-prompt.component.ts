@@ -1,27 +1,18 @@
 import { Directionality } from '@angular/cdk/bidi';
-import { Component, DestroyRef, ElementRef, Input, OnInit, Renderer2 } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Input, NgZone, OnInit, Renderer2 } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { Bounds } from 'quill';
-import {
-  combineLatest,
-  debounceTime,
-  EMPTY,
-  filter,
-  fromEvent,
-  iif,
-  map,
-  Observable,
-  startWith,
-  switchMap,
-  tap
-} from 'rxjs';
-import { quietTakeUntilDestroyed } from 'xforge-common/util/rxjs-util';
+import { combineLatest, EMPTY, filter, fromEvent, iif, map, Observable, startWith, switchMap, tap } from 'rxjs';
+import { fromElementResize, quietTakeUntilDestroyed } from 'xforge-common/util/rxjs-util';
 import { EditorReadyService } from '../base-services/editor-ready.service';
 import { LynxableEditor, LynxEditor, LynxTextModelConverter } from '../lynx-editor';
 import { LynxEditorAdapterFactory } from '../lynx-editor-adapter-factory';
 import { LynxInsight } from '../lynx-insight';
 import { LynxInsightStateService } from '../lynx-insight-state.service';
 import { getMostNestedInsight } from '../lynx-insight-util';
+
+/** How long the editor must stop resizing before the prompt is repositioned. */
+export const PROMPT_RESIZE_DEBOUNCE_MS = 100;
 
 @Component({
   selector: 'app-lynx-insight-action-prompt',
@@ -53,7 +44,8 @@ export class LynxInsightActionPromptComponent implements OnInit {
     private readonly editorInsightState: LynxInsightStateService,
     private readonly editorReadyService: EditorReadyService,
     private readonly lynxEditorAdapterFactory: LynxEditorAdapterFactory,
-    private readonly dir: Directionality
+    private readonly dir: Directionality,
+    private readonly ngZone: NgZone
   ) {}
 
   ngOnInit(): void {
@@ -91,7 +83,9 @@ export class LynxInsightActionPromptComponent implements OnInit {
         })
       );
 
-    const windowResize$ = fromEvent(window, 'resize').pipe(debounceTime(100), startWith(undefined));
+    const editorResize$ = fromElementResize(this.lynxEditor.getRoot(), this.ngZone, PROMPT_RESIZE_DEBOUNCE_MS).pipe(
+      startWith(undefined)
+    );
 
     const editorScroll$ = iif(
       () => this.lynxEditor?.getScrollingContainer() != null,
@@ -99,7 +93,7 @@ export class LynxInsightActionPromptComponent implements OnInit {
       EMPTY
     );
 
-    combineLatest([activeInsights$, windowResize$, editorScroll$])
+    combineLatest([activeInsights$, editorResize$, editorScroll$])
       .pipe(quietTakeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.updatePosition();
