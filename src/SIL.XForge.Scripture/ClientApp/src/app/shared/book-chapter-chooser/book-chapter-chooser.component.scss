@@ -3,6 +3,8 @@
 :host {
   display: flex;
   align-items: center;
+  // Let a parent flex row shrink the chooser, truncating the book name, instead of overflowing
+  min-width: 0;
 }
 
 #book-select {
