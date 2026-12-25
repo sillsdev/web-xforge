@@ -94,6 +94,7 @@ type DialogErrorState =
   | 'update_transcelerator'
   | 'file_import_errors'
   | 'invalid_spreadsheet'
+  | 'invalid_file_type'
   | 'missing_header_row'
   | 'offline_conversion'
   | 'paratext_tag_load_error';
@@ -170,6 +171,7 @@ export class ImportQuestionsDialogComponent implements OnDestroy {
   toImportCount: number = 0;
   importCanceled: boolean = false;
   fileExtensions: string = '.csv,.tsv';
+  invalidFileName?: string;
 
   showParatextTagSelector = false;
   paratextTagOptions: ParatextNoteTag[] = [];
@@ -311,6 +313,10 @@ export class ImportQuestionsDialogComponent implements OnDestroy {
     return this.i18n
       .translateAndInsertTags('import_questions_dialog.paratext_instructions', { importFromParatext })
       .split('\n');
+  }
+
+  get fileExtensionsForDisplay(): string {
+    return this.i18n.enumerateList(this.fileExtensions.split(','));
   }
 
   get showDuplicateImportNote(): boolean {
@@ -565,6 +571,7 @@ export class ImportQuestionsDialogComponent implements OnDestroy {
   }
 
   reset(): void {
+    this.loading = false;
     this.showParatextTagSelector = false;
     this.questionSource = null;
     this.errorState = undefined;
@@ -690,6 +697,19 @@ export class ImportQuestionsDialogComponent implements OnDestroy {
     return parseResult.verseRef;
   }
 
+  /** Handles a file that angular-file rejected because it does not match the accepted file extensions. */
+  invalidFileSelected(invalidFiles: { file: File }[] | undefined): void {
+    // angular-file emits on every selection, with undefined when the file was accepted
+    const file: File | undefined = invalidFiles?.[0]?.file;
+    if (file == null) return;
+
+    this.questionSource = 'csv_file';
+    this.invalidFileName = file.name;
+    // Excel files are accepted when online, so being offline is the reason one was rejected
+    this.errorState =
+      this.isExcelFile(file) && !this.onlineStatusService.isOnline ? 'offline_conversion' : 'invalid_file_type';
+  }
+
   async fileSelected(file: File): Promise<void> {
     this.loading = true;
 
@@ -699,9 +719,9 @@ export class ImportQuestionsDialogComponent implements OnDestroy {
     const defaultBookId = possibleBookIds.length === 1 ? possibleBookIds[0].toUpperCase() : undefined;
 
     let result: string[][];
-    const upperCaseFileName = file.name.toUpperCase();
-    if (upperCaseFileName.endsWith('.XLS') || upperCaseFileName.endsWith('.XLSX')) {
+    if (this.isExcelFile(file)) {
       if (!this.onlineStatusService.isOnline) {
+        this.questionSource = 'csv_file';
         this.errorState = 'offline_conversion';
         return;
       }
@@ -774,6 +794,11 @@ export class ImportQuestionsDialogComponent implements OnDestroy {
   private isChapterInProject(verseRef: VerseRef): boolean {
     const text = this.data.textsByBookId[verseRef.book];
     return text != null && text.chapters.some(chapter => chapter.number === verseRef.chapterNum);
+  }
+
+  private isExcelFile(file: File): boolean {
+    const upperCaseFileName = file.name.toUpperCase();
+    return upperCaseFileName.endsWith('.XLS') || upperCaseFileName.endsWith('.XLSX');
   }
 
   // TODO should consider verse ranges, rather than just starting verse
