@@ -389,6 +389,22 @@ describe('TextChooserDialogComponent', () => {
     rootElement.style.removeProperty('--project-font');
     env.closeDialog();
   }));
+
+  it('does not let a long chapter squeeze the selection preview', fakeAsync(() => {
+    const env = new TestEnvironment({ start: 0, end: TestEnvironment.segmentLen(1) }, 'verse_1_1', 'verse_1_1');
+    env.fireSelectionChange();
+    // A long chapter on a tall screen: the text pane wants more height than the dialog content can hold. The karma
+    // window is too short for app-text's own max-height to allow that, so lift it.
+    (env.select('quill-editor .ql-editor') as HTMLElement).style.minHeight = '200vh';
+    (env.select('app-text') as HTMLElement).style.maxHeight = 'none';
+
+    const selectionPreview = env.select('.selection-preview') as HTMLElement;
+    const lineHeight = parseFloat(window.getComputedStyle(selectionPreview).lineHeight);
+    expect(lineHeight).toBeGreaterThan(0);
+    // Several lines of the selection stay readable, whatever exact height the design gives the preview.
+    expect(selectionPreview.offsetHeight).toBeGreaterThanOrEqual(3 * lineHeight);
+    env.closeDialog();
+  }));
 });
 
 interface SimpleRange {
