@@ -261,8 +261,9 @@
     },
     "pending_updates": {
       "heading": "Synchroniser avant de rédiger",
-      "body": "Ces projets ont des modifications dans Paratext qui ne sont pas encore reflétées ici. Le fait de rédiger sans synchroniser peut réduire la qualité des ébauches.",
+      "body": "These projects have data that has not been synchronized. Please connect or sync these projects for the best draft quality.",
       "checking_projects": "Vérification de l'état d'avancement du projet...",
+      "connect": "Connecter",
       "offline_message": "La génération d'une ébauche n'est pas disponible hors connexion.",
       "sync": "Synchroniser",
       "sync_all": "Tout synchroniser",
@@ -308,7 +309,8 @@
   },
   "draft_diagnostics": {
     "learn_more": "En savoir plus",
-    "too_few_segments_selected_for_training": "Ce ébauche a utilisé moins de données de formation que ce qui est recommandé. Nous recommandons un minimum de versets {{ minimumTrainCount }} de données de formation, et ce ébauche a été généré avec seulement les versets {{ trainCount }} des données d'entraînement. Veuillez sélectionner plus de données de formation pour améliorer la qualité de l'ébauche."
+    "too_few_segments_selected_for_training": "Ce ébauche a utilisé moins de données de formation que ce qui est recommandé. Nous recommandons un minimum de versets {{ minimumTrainCount }} de données de formation, et ce ébauche a été généré avec seulement les versets {{ trainCount }} des données d'entraînement. Veuillez sélectionner plus de données de formation pour améliorer la qualité de l'ébauche.",
+    "unable_to_locate_parent_project": "Parent project {{ parentProject }} was not connected to Scripture Forge when this draft was generated. Versification for {{ project }} may be incorrect until you connect {{ parentProject }} and generate a new draft."
   },
   "draft_history_entry": {
     "add_to_a_project": "Ajouter à un projet",
@@ -417,6 +419,7 @@
     "draft_source": "Source d'ébauches",
     "failed_to_save_changes": "Echec de la sauvegarde de la configuration.",
     "generate_draft_from_language_model": "Générer une ébauche à partir du modèle de langue",
+    "invalid_project_selection": "One of the projects you entered is not valid. Please select a project or resource from the list, or clear the box, before saving.",
     "language_code": "Code de la langue :",
     "leave_and_discard": "Laisser & annuler les modifications",
     "next": "Suivant",

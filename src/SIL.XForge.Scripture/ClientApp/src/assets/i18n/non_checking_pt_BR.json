@@ -261,8 +261,9 @@
     },
     "pending_updates": {
       "heading": "Sincronizar antes de rascunhar",
-      "body": "Estes projetos possuem alterações no Paratext que ainda não aparecem aqui. Rascunhar sem sincronização pode reduzir a qualidade de rascunho.",
+      "body": "These projects have data that has not been synchronized. Please connect or sync these projects for the best draft quality.",
       "checking_projects": "Verificando status do projeto...",
+      "connect": "Conectar-se",
       "offline_message": "A geração de rascunho não está disponível offline.",
       "sync": "Sincronizar",
       "sync_all": "Sincronizar tudo",
@@ -308,7 +309,8 @@
   },
   "draft_diagnostics": {
     "learn_more": "Saiba mais",
-    "too_few_segments_selected_for_training": "Esse rascunho usa menos dados de treinamento do que o recomendado. Recomendamos um mínimo de versões {{ minimumTrainCount }} de dados de treinamento, e este rascunho foi gerado apenas com versões {{ trainCount }} de dados de treinamento. Selecione mais dados de treinamento para melhorar a qualidade do rascunho."
+    "too_few_segments_selected_for_training": "Esse rascunho usa menos dados de treinamento do que o recomendado. Recomendamos um mínimo de versões {{ minimumTrainCount }} de dados de treinamento, e este rascunho foi gerado apenas com versões {{ trainCount }} de dados de treinamento. Selecione mais dados de treinamento para melhorar a qualidade do rascunho.",
+    "unable_to_locate_parent_project": "Parent project {{ parentProject }} was not connected to Scripture Forge when this draft was generated. Versification for {{ project }} may be incorrect until you connect {{ parentProject }} and generate a new draft."
   },
   "draft_history_entry": {
     "add_to_a_project": "Adicionar a um projeto",
@@ -417,6 +419,7 @@
     "draft_source": "Fonte do rascunho",
     "failed_to_save_changes": "Falha ao salvar as alterações.",
     "generate_draft_from_language_model": "Gerar rascunho a partir do modelo da língua",
+    "invalid_project_selection": "One of the projects you entered is not valid. Please select a project or resource from the list, or clear the box, before saving.",
     "language_code": "Código da Língua: ",
     "leave_and_discard": "Sair e descartar alterações",
     "next": "Próximo",

@@ -261,8 +261,9 @@
     },
     "pending_updates": {
       "heading": "Sincronizar antes de redactar",
-      "body": "Estos proyectos presentan cambios en Paratext que aún no se han reflejado aquí. Redactar sin sincronizar puede reducir la calidad del borrador.",
+      "body": "These projects have data that has not been synchronized. Please connect or sync these projects for the best draft quality.",
       "checking_projects": "Comprobando el estado del proyecto...",
+      "connect": "Conectar",
       "offline_message": "La generación de borradores no está disponible sin conexión.",
       "sync": "Sincronizar",
       "sync_all": "Sincronizar todo",
@@ -308,7 +309,8 @@
   },
   "draft_diagnostics": {
     "learn_more": "Más información",
-    "too_few_segments_selected_for_training": "Este proyecto utilizaba menos datos de entrenamiento de los recomendados. Recomendamos un mínimo de {{ minimumTrainCount }} versículos de datos de entrenamiento y este borrador se generó con sólo {{ trainCount }} versículos de datos de formación. Por favor, seleccione más datos de entrenamiento para mejorar la calidad del borrador."
+    "too_few_segments_selected_for_training": "Este proyecto utilizaba menos datos de entrenamiento de los recomendados. Recomendamos un mínimo de {{ minimumTrainCount }} versículos de datos de entrenamiento y este borrador se generó con sólo {{ trainCount }} versículos de datos de formación. Por favor, seleccione más datos de entrenamiento para mejorar la calidad del borrador.",
+    "unable_to_locate_parent_project": "Parent project {{ parentProject }} was not connected to Scripture Forge when this draft was generated. Versification for {{ project }} may be incorrect until you connect {{ parentProject }} and generate a new draft."
   },
   "draft_history_entry": {
     "add_to_a_project": "Añadir a un proyecto",
@@ -417,6 +419,7 @@
     "draft_source": "Fuente del borrador",
     "failed_to_save_changes": "Error al guardar los cambios.",
     "generate_draft_from_language_model": "Generar borrador a partir del modelo de idioma",
+    "invalid_project_selection": "One of the projects you entered is not valid. Please select a project or resource from the list, or clear the box, before saving.",
     "language_code": "Código de idioma: ",
     "leave_and_discard": "Dejar y descartar cambios",
     "next": "Siguiente",
