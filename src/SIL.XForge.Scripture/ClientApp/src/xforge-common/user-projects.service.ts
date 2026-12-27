@@ -53,7 +53,7 @@ export class SFUserProjectsService {
   /** Updates our provided set of SF project docs for the current user based on the userdoc's list of SF projects the
    * user is on. */
   private async updateProjectList(userDoc: UserDoc): Promise<void> {
-    const currentProjectIds: string[] = userDoc.data?.sites[environment.siteId].projects ?? [];
+    const currentProjectIds: string[] = this.getProjectIds(userDoc);
 
     let removedProjectsCount = 0;
     for (const [id, projectDoc] of this._projectDocs) {
@@ -79,12 +79,24 @@ export class SFUserProjectsService {
       return;
     }
 
-    for (const newProjectDoc of await Promise.all(docFetchPromises)) {
-      this._projectDocs.set(newProjectDoc.id, newProjectDoc);
+    const newProjectDocs: SFProjectProfileDoc[] = await Promise.all(docFetchPromises);
+    // The user may have been removed from a project while its doc was being fetched. The update triggered by that removal
+    // could not remove the project from the list, because it was not in the list yet.
+    const latestProjectIds: string[] = this.getProjectIds(userDoc);
+    for (const newProjectDoc of newProjectDocs) {
+      if (latestProjectIds.includes(newProjectDoc.id)) {
+        this._projectDocs.set(newProjectDoc.id, newProjectDoc);
+      } else {
+        void newProjectDoc.dispose();
+      }
     }
     const projects = Array.from(this._projectDocs.values()).sort((a, b) =>
       a.data == null || b.data == null ? 0 : compareProjectsForSorting(a.data, b.data)
     );
     this._projectDocs$.next(projects);
+  }
+
+  private getProjectIds(userDoc: UserDoc): string[] {
+    return userDoc.data?.sites[environment.siteId].projects ?? [];
   }
 }
