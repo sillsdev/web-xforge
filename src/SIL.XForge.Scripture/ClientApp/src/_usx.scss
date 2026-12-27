@@ -384,6 +384,13 @@ usx-char {
       content: ')';
     }
   }
+
+  &[data-style~='vp'] {
+    font-size: 70%;
+    color: var(--sf-usx-vp-color);
+    top: -0.5em;
+    position: relative;
+  }
 }
 
 usx-chapter {
@@ -425,6 +432,18 @@ usx-verse {
       &:after {
         content: ')';
       }
+    }
+    span[data-style='vp'] {
+      font-size: 85%;
+      color: var(--sf-usx-vp-color);
+      top: -0.25em;
+      position: relative;
+      // Without isolation, the digits of the verse number and the published number run together in RTL
+      // projects: verse 12 published as 3 plus an Arabic letter reads as 123 plus that letter. Isolated,
+      // the published number always follows the verse number in reading order, so the gap between them
+      // is at its inline start.
+      unicode-bidi: isolate;
+      margin-inline-start: 0.15em;
     }
   }
 }
