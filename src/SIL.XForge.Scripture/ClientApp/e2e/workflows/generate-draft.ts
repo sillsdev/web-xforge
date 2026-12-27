@@ -254,9 +254,9 @@ async function reviewSummaryAndGenerate(page: Page, user: UserEmulator, context:
   ]);
 
   if (ENGINE_MODE === 'echo') {
-    await user.check(page.getByRole('checkbox', { name: 'Echo Translation Engine' }));
+    await user.check(page.getByRole('radio', { name: 'Echo Translation Engine' }));
   } else if (ENGINE_MODE === 'fast') {
-    await user.check(page.getByRole('checkbox', { name: 'Fast Training' }));
+    await user.check(page.getByRole('radio', { name: 'Fast Training' }));
   }
 
   await screenshot(page, { pageName: 'generate_draft_summary', ...context });

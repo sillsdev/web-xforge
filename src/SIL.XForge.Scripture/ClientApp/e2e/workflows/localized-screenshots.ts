@@ -353,7 +353,7 @@ export async function localizedScreenshots(
   // Generate the draft. Developer mode adds the engine options to the summary step, so enable it only after the summary
   // screenshots are taken.
   await enableDeveloperMode(page, { closeMenu: true });
-  await user.check(page.getByRole('checkbox', { name: 'Echo Translation Engine' }));
+  await user.check(page.getByRole('radio', { name: 'Echo Translation Engine' }));
   await page.getByRole('button', { name: 'Generate Draft' }).click();
   await expect(page.getByText('Draft queued')).toBeVisible({ timeout: 60_000 });
 
