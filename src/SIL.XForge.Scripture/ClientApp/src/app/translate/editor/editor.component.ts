@@ -1553,7 +1553,6 @@ export class EditorComponent extends DataLoadingComponent implements OnDestroy, 
       data: noteDialogData
     });
 
-    const currentVerseRef: VerseRef | undefined = this.commenterSelectedVerseRef;
     this.setNoteFabVisibility('hidden');
     const result: NoteDialogResult | undefined = await lastValueFrom(dialogRef.afterClosed());
 
@@ -1563,13 +1562,17 @@ export class EditorComponent extends DataLoadingComponent implements OnDestroy, 
           content: result.noteContent,
           threadDataId: threadDataId,
           dataId: result.noteDataId,
-          verseRef: currentVerseRef,
+          // Not commenterSelectedVerseRef, which is undefined when no verse is selected and insertNote() falls back to
+          // the first verse of the chapter.
+          verseRef,
           status: result.status
         });
       }
       this.toggleNoteThreadVerseRefs$.next();
     }
-    if (this.isInsertNoteFabEnabled) {
+    // An existing note can be opened from a non-verse segment (e.g. the book heading), where there is no selected verse
+    // to add a new note to.
+    if (this.isInsertNoteFabEnabled && this.commenterSelectedVerseRef != null) {
       this.setNoteFabVisibility('visible');
       this.positionInsertNoteFab();
     }

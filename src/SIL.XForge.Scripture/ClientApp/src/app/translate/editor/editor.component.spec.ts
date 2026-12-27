@@ -3031,6 +3031,53 @@ describe('EditorComponent', () => {
       env.dispose();
     }));
 
+    it('keeps the fab hidden after closing a note opened from a non-verse segment', fakeAsync(() => {
+      const env = new TestEnvironment();
+      env.addParatextNoteThread(7, 'LUK 1:0', 'for chapter', { start: 6, length: 11 }, ['user01']);
+      env.setProjectUserConfig();
+      env.routeWithParams({ projectId: 'project01', bookId: 'LUK' });
+      env.wait();
+
+      env.clickSegmentRef('verse_1_1');
+      expect(window.getComputedStyle(env.insertNoteFab.nativeElement)['visibility']).toBe('visible');
+      env.clickSegmentRef('s_1');
+      expect(window.getComputedStyle(env.insertNoteFab.nativeElement)['visibility']).toBe('hidden');
+
+      // open and close the note on the title
+      env.getNoteThreadIconElement('s_1', 'dataid07')!.click();
+      env.wait();
+      verify(mockedMatDialog.open(NoteDialogComponent, anything())).once();
+      // simulate the dialog returning focus to the editor on close, which puts the cursor back in the title
+      env.targetEditor.setSelection(env.component.target!.getSegmentRange('s_1')!.index, 0, 'silent');
+      instance(mockedMatDialog).closeAll();
+      env.wait();
+      expect(window.getComputedStyle(env.insertNoteFab.nativeElement)['visibility']).toBe('hidden');
+      expect(env.getSegmentElement('verse_1_1')!.classList).not.toContain('commenter-selection');
+      env.dispose();
+    }));
+
+    it('saves a new note to the verse shown in the dialog when no verse is selected', fakeAsync(() => {
+      const env = new TestEnvironment();
+      env.setProjectUserConfig();
+      env.routeWithParams({ projectId: 'project01', bookId: 'LUK' });
+      env.wait();
+
+      env.clickSegmentRef('s_1');
+      env.component.insertNote();
+      env.wait();
+      const [, config] = capture(mockedMatDialog.open).last();
+      expect((config!.data! as NoteDialogData).verseRef!.toString()).toEqual('LUK 1:1');
+
+      const content = 'note added with no verse selected';
+      env.mockNoteDialogRef.close({ noteContent: content });
+      env.wait();
+      verify(mockedSFProjectService.createNoteThread('project01', anything())).once();
+      const [, noteThread] = capture(mockedSFProjectService.createNoteThread).last();
+      expect(noteThread.verseRef).toEqual(fromVerseRef(new VerseRef('LUK 1:1')));
+      expect(noteThread.notes[0].content).toEqual(content);
+      env.dispose();
+    }));
+
     it('deselects a verse when bottom sheet is open and chapter changed', fakeAsync(() => {
       const env = new TestEnvironment();
       env.ngZone.run(() => {
