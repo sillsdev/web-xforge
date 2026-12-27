@@ -14,6 +14,7 @@ import {
   fetchDoc,
   fetchQuery,
   flushPromises,
+  OpCollectionDB,
   submitJson0Op,
   submitOp,
   submitOpData
@@ -329,7 +330,7 @@ class TestEnvironment {
 
   constructor() {
     this.service = new QuestionService();
-    const ShareDBMingoType = ShareDBMingo.extendMemoryDB(ShareDB.MemoryDB);
+    const ShareDBMingoType = OpCollectionDB(ShareDBMingo.extendMemoryDB(ShareDB.MemoryDB));
     this.db = new ShareDBMingoType();
     this.server = new RealtimeServer(
       'TEST',

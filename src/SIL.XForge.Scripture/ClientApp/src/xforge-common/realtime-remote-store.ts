@@ -34,7 +34,10 @@ export interface RealtimeDocAdapter {
   submitSource: boolean;
 
   readonly idle$: Observable<void>;
-  /** Fires when underlying data is created or recreated, which happens without an op. */
+  /**
+   * Fires when underlying data is created or recreated, which happens without an op. (The data is recreated when it is
+   * replaced by the doc's current snapshot from the server.)
+   */
   readonly create$: Observable<void>;
   readonly delete$: Observable<void>;
   /** Emits each op applied to underlying data. Does not emit when the data is created or recreated. */

@@ -11,7 +11,16 @@ import { ValidationSchema } from '../models/validation-schema';
 import { RealtimeServer } from '../realtime-server';
 import { SchemaVersionRepository } from '../schema-version-repository';
 import { ANY_INDEX, ObjPathTemplate } from '../utils/obj-path';
-import { allowAll, clientConnect, createDoc, deleteDoc, fetchDoc, submitJson0Op, submitOp } from '../utils/test-utils';
+import {
+  allowAll,
+  clientConnect,
+  createDoc,
+  deleteDoc,
+  fetchDoc,
+  OpCollectionDB,
+  submitJson0Op,
+  submitOp
+} from '../utils/test-utils';
 import { ProjectDataService, ProjectDomainConfig } from './project-data-service';
 import { ProjectService } from './project-service';
 import { UserService } from './user-service';
@@ -486,7 +495,7 @@ class TestEnvironment {
     when(this.mockedUserService.collection).thenReturn(USERS_COLLECTION);
 
     this.service = new TestDataService();
-    const ShareDBMingoType = ShareDBMingo.extendMemoryDB(ShareDB.MemoryDB);
+    const ShareDBMingoType = OpCollectionDB(ShareDBMingo.extendMemoryDB(ShareDB.MemoryDB));
     this.db = new ShareDBMingoType();
     this.server = new RealtimeServer(
       'TEST',

@@ -28,6 +28,11 @@ export abstract class RealtimeDoc<T = any, Ops = any, P = any> {
   private onDeleteSub: Subscription;
   private offlineSnapshotVersion?: number;
   private subscribePromise?: Promise<void>;
+  /**
+   * Resolves once the server has answered the subscribe and the doc counts as subscribed. (For a doc loaded from the
+   * offline store, subscribePromise resolves before that.)
+   */
+  private serverSubscribePromise?: Promise<void>;
   private localDelete$ = new Subject<void>();
   private _delete$: Observable<void>;
   private subscribedState: boolean = false;
@@ -41,9 +46,10 @@ export abstract class RealtimeDoc<T = any, Ops = any, P = any> {
     this._delete$ = merge(this.localDelete$, this.adapter.delete$);
     this.updateOfflineDataSub = merge(this.adapter.remoteChanges$, this.adapter.idle$, this.adapter.create$).subscribe(
       async () => {
-        if (this.subscribePromise != null) {
-          await this.subscribePromise;
-        }
+        // Wait for the server to answer the subscribe, so the doc counts as subscribed.
+        if (this.serverSubscribePromise != null) await this.serverSubscribePromise;
+        // Wait for RealtimeDoc.subscribe to finish as well, including onSubscribe.
+        if (this.subscribePromise != null) await this.subscribePromise;
         void this.updateOfflineData();
       }
     );
@@ -82,7 +88,11 @@ export abstract class RealtimeDoc<T = any, Ops = any, P = any> {
     return this.adapter.docPresence;
   }
 
-  /** Fires when the underlying data is created or recreated, which happens without an op. */
+  /**
+   * Fires when the underlying data is created or recreated, which happens without an op. (The data is recreated when
+   * it is replaced by the doc's current snapshot from the server, as when the server refuses to catch the doc up with
+   * ops from a version that is too old.)
+   */
   get create$(): Observable<void> {
     return this.adapter.create$;
   }
@@ -285,7 +295,10 @@ export abstract class RealtimeDoc<T = any, Ops = any, P = any> {
 
   private async subscribeToChanges(): Promise<void> {
     await this.loadOfflineData();
-    const promise = this.adapter.subscribe().then(() => (this.subscribedState = this.adapter.subscribed));
+    const promise = this.adapter.subscribe().then(() => {
+      this.subscribedState = this.adapter.subscribed;
+    });
+    this.serverSubscribePromise = promise;
     if (this.isLoaded) {
       void this.checkExists();
     } else {
