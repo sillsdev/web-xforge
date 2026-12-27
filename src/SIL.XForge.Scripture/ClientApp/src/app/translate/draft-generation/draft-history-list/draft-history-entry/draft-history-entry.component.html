@@ -136,6 +136,11 @@
                 <span class="training-files">{{ trainingFilesString(trainingDataFiles) }}</span>
               </p>
             }
+            @if (trainingConfigurationOpen && !hasTrainingConfiguration && !hasTrainingDataFiles) {
+              <p class="no-training-configuration">
+                {{ t("training_data_not_configured") }}
+              </p>
+            }
           } @else {
             <p class="no-training-configuration">
               {{ t("training_data_not_configured") }}
