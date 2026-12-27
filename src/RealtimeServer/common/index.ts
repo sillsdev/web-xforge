@@ -5,7 +5,8 @@ import * as RichText from 'rich-text';
 import ShareDB from 'sharedb';
 import MongoMilestoneDB from 'sharedb-milestone-mongo';
 import ShareDBMongo from 'sharedb-mongo';
-import { Connection, Doc, OTType } from 'sharedb/lib/client';
+import { Connection, Doc } from 'sharedb/lib/client';
+import { OTType } from 'sharedb/lib/sharedb';
 import { ActivityLogger } from './activity-logger';
 import './diagnostics';
 import { ExceptionReporter } from './exception-reporter';
@@ -20,7 +21,8 @@ ShareDB.types.register(RichText.type);
 ShareDB.types.register(OTJson0.type);
 
 interface Snapshot {
-  version: number;
+  /** Null when the doc has never been fetched, such as when fetching it failed. */
+  version: number | null;
   data: any;
   id: string;
 }

@@ -504,7 +504,7 @@ export class LynxWorkspaceService {
 
       await this.documentManager.fireOpened(uri, {
         format: 'scripture-delta',
-        version: textDoc.adapter.version,
+        version: textDoc.adapter.version ?? 0,
         content: textDoc.data as Delta
       });
 
@@ -513,7 +513,7 @@ export class LynxWorkspaceService {
         .subscribe(async changes => {
           await this.documentManager.fireChanged(uri, {
             contentChanges: changes.ops ?? [],
-            version: textDoc.adapter.version
+            version: textDoc.adapter.version ?? 0
           });
         });
     }
@@ -576,7 +576,7 @@ export class TextDocReader implements DocumentReader<Delta> {
     return {
       format: 'scripture-delta',
       content: textDoc.data as Delta,
-      version: textDoc.adapter.version
+      version: textDoc.adapter.version ?? 0
     };
   }
 }

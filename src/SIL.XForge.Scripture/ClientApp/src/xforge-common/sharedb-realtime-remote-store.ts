@@ -5,8 +5,9 @@ import Events from 'reconnecting-websocket/dist/events';
 import * as RichText from 'rich-text';
 import { fromEvent, Observable, Subject } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
-import { Connection, Doc, OTType, Query, Snapshot, types } from 'sharedb/lib/client';
-import { Presence } from 'sharedb/lib/sharedb';
+import { Connection, Doc, Query, types } from 'sharedb/lib/client';
+import { PendingOp } from 'sharedb/lib/client/doc';
+import { IngestibleSnapshot, Presence, Type } from 'sharedb/lib/sharedb';
 import { Snapshot as DataSnapshot } from 'xforge-common/models/snapshot';
 import { environment } from '../environments/environment';
 import { hasPropWithValue, hasStringProp } from '../type-utils';
@@ -262,11 +263,11 @@ export class SharedbRealtimeDocAdapter implements RealtimeDocAdapter {
     return this.doc.data;
   }
 
-  get version(): number {
+  get version(): number | null {
     return this.doc.version;
   }
 
-  get type(): OTType {
+  get type(): Type | null {
     return this.doc.type;
   }
 
@@ -338,7 +339,7 @@ export class SharedbRealtimeDocAdapter implements RealtimeDocAdapter {
     });
   }
 
-  ingestSnapshot(snapshot: Snapshot): Promise<void> {
+  ingestSnapshot(snapshot: IngestibleSnapshot): Promise<void> {
     return new Promise((resolve, reject) => {
       this.doc.ingestSnapshot(snapshot, err => {
         if (err != null) {
@@ -410,10 +411,14 @@ export class SharedbRealtimeDocAdapter implements RealtimeDocAdapter {
   updatePendingOps(ops: any[]): void {
     this.doc.pendingOps.push(
       ...ops.map(component => {
-        const data = { op: component.op, type: this.doc.type, callbacks: [] };
+        const data: PendingOp = {
+          op: component.op,
+          type: this.doc.type,
+          callbacks: [],
+          source: component.source
+        };
         if (component.hasOwnProperty('src')) data['src'] = component.src;
         if (component.hasOwnProperty('seq')) data['seq'] = component.seq;
-        if (component.hasOwnProperty('source')) data['source'] = component.source;
         return data;
       })
     );
@@ -433,7 +438,7 @@ export class SharedbRealtimeDocAdapter implements RealtimeDocAdapter {
       this.doc.connection.fetchSnapshot(
         this.doc.collection,
         this.doc.id,
-        Math.max(0, this.doc.version - 1),
+        Math.max(0, (this.doc.version ?? 0) - 1),
         (err, snapshot) => {
           if (err) {
             reject();

@@ -35,7 +35,7 @@
     "mongodb": "^7.10.0",
     "ot-json0": "^1.1.0",
     "rich-text": "^4.1.0",
-    "sharedb": "^8.0.0",
+    "sharedb": "^9.0.0",
     "sharedb-access": "^5.0.0",
     "sharedb-milestone-mongo": "^3.0.3",
     "sharedb-mongo": "^6.0.6",
@@ -66,7 +66,7 @@
     "jest-junit": "^17.0.0",
     "jest-teamcity-reporter": "^0.9.0",
     "prettier": "^3.9.9",
-    "sharedb-mingo-memory": "^5.0.3",
+    "sharedb-mingo-memory": "^5.0.4",
     "ts-jest": "^29.4.14",
     "ts-mockito": "^2.6.1",
     "typescript": "~5.9.3"

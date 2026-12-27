@@ -1,8 +1,8 @@
 import { cloneDeep, isEqual } from 'lodash-es';
 import * as OTJson0 from 'ot-json0';
 import { EMPTY, Subject } from 'rxjs';
-import { OTType, types } from 'sharedb/lib/client';
-import { Callback, LocalPresence, Presence } from 'sharedb/lib/sharedb';
+import { types } from 'sharedb/lib/client';
+import { Callback, IngestibleSnapshot, LocalPresence, Presence, Type } from 'sharedb/lib/sharedb';
 import { Snapshot } from './models/snapshot';
 import { performQuery, QueryParameters } from './query-parameters';
 import { RealtimeDocAdapter, RealtimeQueryAdapter, RealtimeRemoteStore } from './realtime-remote-store';
@@ -47,7 +47,13 @@ export class MemoryRealtimeRemoteStore extends RealtimeRemoteStore {
     if (snapshot == null) {
       return new MemoryRealtimeDocAdapter(collection, id);
     }
-    return new MemoryRealtimeDocAdapter(collection, id, snapshot.data, types.map[snapshot.type], snapshot.v);
+    return new MemoryRealtimeDocAdapter(
+      collection,
+      id,
+      snapshot.data,
+      types.map[snapshot.type],
+      snapshot.v ?? undefined
+    );
   }
 
   createQueryAdapter(collection: string, parameters: QueryParameters): RealtimeQueryAdapter {
@@ -101,7 +107,7 @@ export class MemoryRealtimeDocAdapter implements RealtimeDocAdapter {
     public readonly collection: string,
     public readonly id: string,
     public data?: any,
-    public type: OTType | undefined = OTJson0.type,
+    public type: Type | undefined = OTJson0.type,
     version?: number
   ) {
     if (version != null) {
@@ -124,7 +130,7 @@ export class MemoryRealtimeDocAdapter implements RealtimeDocAdapter {
     return Promise.resolve();
   }
 
-  ingestSnapshot(_snapshot: Snapshot): Promise<void> {
+  ingestSnapshot(_snapshot: IngestibleSnapshot): Promise<void> {
     return Promise.resolve();
   }
 

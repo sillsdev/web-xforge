@@ -26,7 +26,7 @@ export interface RealtimeDocConstructor {
 export abstract class RealtimeDoc<T = any, Ops = any, P = any> {
   private updateOfflineDataSub: Subscription;
   private onDeleteSub: Subscription;
-  private offlineSnapshotVersion?: number;
+  private offlineSnapshotVersion?: number | null;
   private subscribePromise?: Promise<void>;
   private localDelete$ = new Subject<void>();
   private _delete$: Observable<void>;
@@ -208,7 +208,8 @@ export abstract class RealtimeDoc<T = any, Ops = any, P = any> {
    * @param {boolean} [force=false] Indicates whether force the update to occur even if not subscribed.
    */
   async updateOfflineData(force: boolean = false): Promise<void> {
-    if (this.adapter.type == null) {
+    const typeName: string | undefined = this.adapter.type?.name;
+    if (typeName == null) {
       return;
     }
 
@@ -236,7 +237,7 @@ export abstract class RealtimeDoc<T = any, Ops = any, P = any> {
       id: this.id,
       v: this.adapter.version,
       data: this.prepareDataForStore(this.adapter.data),
-      type: this.adapter.type.name,
+      type: typeName,
       pendingOps
     };
     await this.realtimeService.offlineStore.put(this.collection, offlineData);
@@ -253,7 +254,7 @@ export abstract class RealtimeDoc<T = any, Ops = any, P = any> {
       if (offlineData.v == null) {
         void this.adapter.create(offlineData.data, offlineData.type).then(() => this.updateOfflineData(true));
       } else {
-        await this.adapter.ingestSnapshot(offlineData);
+        await this.adapter.ingestSnapshot({ v: offlineData.v, data: offlineData.data, type: offlineData.type });
         this.offlineSnapshotVersion = this.adapter.version;
         this.adapter.updatePendingOps(offlineData.pendingOps);
       }

@@ -1,4 +1,4 @@
-import ShareDB from 'sharedb';
+import { ProjectionFields } from 'sharedb/lib/sharedb';
 import { ConnectSession } from '../connect-session';
 import { SystemRole } from '../models/system-role';
 import { User, USER_INDEX_PATHS, USER_PROFILES_COLLECTION, USERS_COLLECTION } from '../models/user';
@@ -8,7 +8,7 @@ import { ANY_KEY, ObjPathTemplate } from '../utils/obj-path';
 import { JsonDocService } from './json-doc-service';
 import { USER_MIGRATIONS } from './user-migrations';
 
-const USER_PROFILE_FIELDS: ShareDB.ProjectionFields = {
+const USER_PROFILE_FIELDS: ProjectionFields = {
   displayName: true,
   avatarUrl: true
 };

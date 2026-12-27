@@ -1,7 +1,7 @@
 declare module 'rich-text' {
-  import { OTType } from 'sharedb/lib/client';
+  import { Type } from 'sharedb/lib/sharedb';
 
-  export let type: OTType;
+  export let type: Type & { name: string };
   export { Op as DeltaOperation } from 'quill';
 
   export interface StringMap {

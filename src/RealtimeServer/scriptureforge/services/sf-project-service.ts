@@ -1,4 +1,4 @@
-import ShareDB from 'sharedb';
+import { ProjectionFields } from 'sharedb/lib/sharedb';
 import { ConnectSession } from '../../common/connect-session';
 import { Operation } from '../../common/models/project-rights';
 import { SystemRole } from '../../common/models/system-role';
@@ -15,7 +15,7 @@ import {
 import { SF_PROJECT_RIGHTS, SFProjectDomain } from '../models/sf-project-rights';
 import { SFProjectRole } from '../models/sf-project-role';
 
-const SF_PROJECT_PROFILE_FIELDS: ShareDB.ProjectionFields = {
+const SF_PROJECT_PROFILE_FIELDS: ProjectionFields = {
   name: true,
   paratextId: true,
   rolePermissions: true,

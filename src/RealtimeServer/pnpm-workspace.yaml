@@ -1,4 +1,6 @@
 minimumReleaseAge: 10080 # 7 days
+minimumReleaseAgeExclude:
+  - sharedb@9.0.0
 minimumReleaseAgeExcludePrune: true
 overrides:
   qs@>=2.2.5 <6.16.0: ^6.16.0

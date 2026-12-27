@@ -8,6 +8,7 @@ import { Duplex } from 'stream';
 import v8 from 'v8';
 import vm from 'vm';
 import { ActivityLogger } from './activity-logger';
+import { SessionAgent } from './connect-session';
 import { resolveLogPath } from './utils/utils';
 
 export function sizeof(obj: unknown): number {
@@ -68,7 +69,7 @@ export interface ConnectionCollectionInfo {
 /**
  * Fields of a ShareDB Agent that only the measuring here reads.
  */
-export interface AgentInternal extends ShareDB.Agent {
+export interface AgentInternal extends SessionAgent {
   /**
    * The id the client asked to keep, from its handshake, and the source recorded on its ops. Null until a handshake
    * supplies one, so a client connecting for the first time has none and its ops fall back to clientId.

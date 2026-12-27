@@ -10,8 +10,8 @@ export function MetadataDB<T extends DBConstructor>(Base: T): T {
     getOpsToSnapshot(
       collection: string,
       id: string,
-      from: number,
-      snapshot: number,
+      from: number | null,
+      snapshot: ShareDB.Snapshot,
       options: any,
       callback: (...args: any[]) => any
     ): void {

@@ -8,6 +8,8 @@ allowBuilds:
   msgpackr-extract: true
   unrs-resolver: true
 minimumReleaseAge: 10080 # 7 days
+minimumReleaseAgeExclude:
+  - sharedb@9.0.0
 minimumReleaseAgeExcludePrune: true
 overrides:
   "@babel/core@<=7.29.0": ^7.29.6

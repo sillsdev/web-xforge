@@ -1,3 +1,5 @@
 declare module 'ot-json0' {
-  export const type: { name: string };
+  import { Type } from 'sharedb/lib/sharedb';
+
+  export const type: Type;
 }
