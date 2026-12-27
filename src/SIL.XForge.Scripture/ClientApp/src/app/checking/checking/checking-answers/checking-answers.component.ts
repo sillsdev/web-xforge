@@ -19,12 +19,13 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { TranslocoModule } from '@ngneat/transloco';
 import { VerseRef } from '@sillsdev/scripture';
 import { cloneDeep } from 'lodash-es';
+import { OtJson0Op } from 'ot-json0';
 import { Operation } from 'realtime-server/lib/esm/common/models/project-rights';
 import { Answer, AnswerStatus } from 'realtime-server/lib/esm/scriptureforge/models/answer';
 import { SFProjectProfile } from 'realtime-server/lib/esm/scriptureforge/models/sf-project';
 import { SF_PROJECT_RIGHTS, SFProjectDomain } from 'realtime-server/lib/esm/scriptureforge/models/sf-project-rights';
 import { toVerseRef, VerseRefData } from 'realtime-server/lib/esm/scriptureforge/models/verse-ref-data';
-import { firstValueFrom, Subscription } from 'rxjs';
+import { firstValueFrom, map, merge, Subscription } from 'rxjs';
 import { DialogService } from 'xforge-common/dialog.service';
 import { FileService } from 'xforge-common/file.service';
 import { I18nService } from 'xforge-common/i18n.service';
@@ -185,37 +186,49 @@ export class CheckingAnswersComponent implements OnInit {
     if (this.questionChangeSubscription != null) {
       this.questionChangeSubscription!.unsubscribe();
     }
-    this.questionChangeSubscription = questionDoc.remoteChanges$
+    // The question doc's data can also be recreated (create$) rather than changed by ops. Then no ops are known, so the
+    // handler is given undefined in place of ops. (create$ emits void, which is mapped to undefined to match the
+    // handler's parameter type.)
+    this.questionChangeSubscription = merge(
+      questionDoc.remoteOps$,
+      questionDoc.create$.pipe(map((): undefined => undefined))
+    )
       .pipe(quietTakeUntilDestroyed(this.destroyRef))
-      .subscribe(ops => {
-        this.changeDetector.markForCheck();
-        this.updateQuestionDocAudioUrls();
-        // Answers from other users normally wait behind a "show more" button until the user clicks it. A user who
-        // can't see any answers until they add their own isn't looking at the answers yet, so mark incoming answers
-        // as shown now. That way all answers appear as soon as the user adds theirs, with no "show more" button.
-        if (!this.alwaysSeesAllAnswers && this.currentUserTotalAnswers === 0) {
-          this.showRemoteAnswers();
-          return;
-        }
-        // If any answers have been edited, identify which ones and highlight it
-        for (const op of ops) {
-          // 'oi' is an insert e.g. when replacing the dateModified on an answer
-          // We're only interested when text is edited
-          if (op['oi'] != null && op.p[0] === 'answers' && op.p[2] === 'text') {
-            const answer = this.allAnswers[op.p[1]];
-            if (this.answersHighlightStatus.has(answer.dataId)) {
-              this.answersHighlightStatus.set(answer.dataId, false);
-              setTimeout(() => {
-                this.answersHighlightStatus.set(answer.dataId, true);
-                this.changeDetector.markForCheck();
-              });
-            }
-          }
-        }
-      });
+      .subscribe((ops: OtJson0Op[] | undefined) => this.onQuestionDocDataChanged(ops));
   }
   get questionDoc(): QuestionDoc | undefined {
     return this._questionDoc;
+  }
+
+  /**
+   * Updates the answers after the question doc's data changed from the server. Highlights the answers whose text the
+   * ops edited, when the ops are known (`ops` is undefined when the data was recreated rather than changed by ops).
+   */
+  private onQuestionDocDataChanged(ops: OtJson0Op[] | undefined): void {
+    this.changeDetector.markForCheck();
+    this.updateQuestionDocAudioUrls();
+    // Answers from other users normally wait behind a "show more" button until the user clicks it. A user who
+    // can't see any answers until they add their own isn't looking at the answers yet, so mark incoming answers
+    // as shown now. That way all answers appear as soon as the user adds theirs, with no "show more" button.
+    if (!this.alwaysSeesAllAnswers && this.currentUserTotalAnswers === 0) {
+      this.showRemoteAnswers();
+      return;
+    }
+    // If any answers have been edited, identify which ones and highlight it
+    for (const op of ops ?? []) {
+      // 'oi' is an insert e.g. when replacing the dateModified on an answer
+      // We're only interested when text is edited
+      if (op['oi'] != null && op.p[0] === 'answers' && op.p[2] === 'text') {
+        const answer = this.allAnswers[op.p[1]];
+        if (this.answersHighlightStatus.has(answer.dataId)) {
+          this.answersHighlightStatus.set(answer.dataId, false);
+          setTimeout(() => {
+            this.answersHighlightStatus.set(answer.dataId, true);
+            this.changeDetector.markForCheck();
+          });
+        }
+      }
+    }
   }
 
   /** Answers to display, given contexts of permissions, whether the user has added their own answer yet, etc. */

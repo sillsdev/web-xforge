@@ -2,7 +2,6 @@ import { AsyncPipe } from '@angular/common';
 import { Component, DestroyRef, EventEmitter, Input, Output } from '@angular/core';
 import { MatProgressBar, ProgressBarMode } from '@angular/material/progress-bar';
 import { TranslocoModule } from '@ngneat/transloco';
-import { OtJson0Op } from 'ot-json0';
 import { isParatextRole } from 'realtime-server/lib/esm/scriptureforge/models/sf-project-role';
 import { BehaviorSubject, map, merge, Observable, Subscription } from 'rxjs';
 import { ErrorReportingService } from 'xforge-common/error-reporting.service';
@@ -122,7 +121,7 @@ export class SyncProgressComponent {
       }
     }
 
-    const checkSyncStatus$: Observable<OtJson0Op[]> =
+    const checkSyncStatus$: Observable<void> =
       this.sourceProjectDoc == null
         ? this._projectDoc.remoteChanges$
         : merge(this._projectDoc.remoteChanges$, this.sourceProjectDoc.remoteChanges$);
