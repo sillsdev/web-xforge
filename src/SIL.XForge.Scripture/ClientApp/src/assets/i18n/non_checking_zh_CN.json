@@ -261,8 +261,9 @@
     },
     "pending_updates": {
       "heading": "Sync before drafting",
-      "body": "These projects have changes in Paratext that aren't reflected here yet. Drafting without syncing may reduce draft quality.",
+      "body": "These projects have data that has not been synchronized. Please connect or sync these projects for the best draft quality.",
       "checking_projects": "Checking project status...",
+      "connect": "Connect",
       "offline_message": "Draft generation is not available offline.",
       "sync": "Sync",
       "sync_all": "Sync all",
@@ -308,7 +309,8 @@
   },
   "draft_diagnostics": {
     "learn_more": "Learn more",
-    "too_few_segments_selected_for_training": "This draft used less training data than is recommended. We recommend a minimum of {{ minimumTrainCount }} verses of training data, and this draft was generated with only {{ trainCount }} verses of training data. Please select more training data to improve the quality of the draft."
+    "too_few_segments_selected_for_training": "This draft used less training data than is recommended. We recommend a minimum of {{ minimumTrainCount }} verses of training data, and this draft was generated with only {{ trainCount }} verses of training data. Please select more training data to improve the quality of the draft.",
+    "unable_to_locate_parent_project": "Parent project {{ parentProject }} was not connected to Scripture Forge when this draft was generated. Versification for {{ project }} may be incorrect until you connect {{ parentProject }} and generate a new draft."
   },
   "draft_history_entry": {
     "add_to_a_project": "Add to a project",
@@ -417,6 +419,7 @@
     "draft_source": "Draft source",
     "failed_to_save_changes": "Failed to save changes.",
     "generate_draft_from_language_model": "Generate draft from language model",
+    "invalid_project_selection": "One of the projects you entered is not valid. Please select a project or resource from the list, or clear the box, before saving.",
     "language_code": "Language code: ",
     "leave_and_discard": "Leave & discard changes",
     "next": "下一个",
