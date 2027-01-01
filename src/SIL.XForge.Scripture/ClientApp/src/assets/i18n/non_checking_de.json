@@ -261,8 +261,9 @@
     },
     "pending_updates": {
       "heading": "Vor dem Genererieren des Entwurfs synchronisieren",
-      "body": "Bei diesen Projekten wurden in Paratext Änderungen vorgenommen, die hier noch nicht berücksichtigt sind. Das Generieren von Entwürfen ohne Synchronisierung kann die Qualität der Entwürfe beeinträchtigen.",
+      "body": "Diese Projekte enthalten Daten, die noch nicht synchronisiert wurden. Bitte verbinde oder synchronisiere diese Projekte, um die bestmögliche Entwurfsqualität zu erzielen.",
       "checking_projects": "Prüfe Projektstatus...",
+      "connect": "Verbinden",
       "offline_message": "Generieren eines Entwurfs ist offline nicht verfügbar.",
       "sync": "Synchronisation",
       "sync_all": "Alles synchroniesieren",
@@ -308,7 +309,8 @@
   },
   "draft_diagnostics": {
     "learn_more": "Mehr erfahren",
-    "too_few_segments_selected_for_training": "Dieser Entwurf wurde mit weniger Schulungsdaten generiert, als empfohlen wird. Wir empfehlen mindestens {{ minimumTrainCount }} Verse als Schulungsdaten; dieser Entwurf wurde jedoch mit nur {{ trainCount }} Versen als Schulungsdaten generiert. Bitte wähle mehr Schulungsdaten aus, um die Qualität des Entwurfs zu verbessern."
+    "too_few_segments_selected_for_training": "Dieser Entwurf wurde mit weniger Schulungsdaten generiert, als empfohlen wird. Wir empfehlen mindestens {{ minimumTrainCount }} Verse als Schulungsdaten; dieser Entwurf wurde jedoch mit nur {{ trainCount }} Versen als Schulungsdaten generiert. Bitte wähle mehr Schulungsdaten aus, um die Qualität des Entwurfs zu verbessern.",
+    "unable_to_locate_parent_project": "Das übergeordnete Projekt {{ parentProject }} war zum Zeitpunkt des Generierens dieses Entwurfs nicht mit Scripture Forge verknüpft. Die Versaufteilung für {{ project }} ist möglicherweise fehlerhaft, bis Du {{ parentProject }} verknüpfst und einen neuen Entwurf generierst."
   },
   "draft_history_entry": {
     "add_to_a_project": "Zu einem Projekt hinzufügen",
@@ -417,6 +419,7 @@
     "draft_source": "Quelle zum Erstellen von Entwürfen",
     "failed_to_save_changes": "Änderungen konnten nicht gespeichert werden.",
     "generate_draft_from_language_model": "Entwurf aus Sprachmodell generieren",
+    "invalid_project_selection": "Eines der von Dir eingegebenen Projekte ist ungültig. Bitte wähle vor dem Speichern ein Projekt oder eine Ressource aus der Liste aus oder deaktiviere das Kontrollkästchen.",
     "language_code": "Sprachcode: ",
     "leave_and_discard": "Verlassen und Änderungen verwerfen",
     "next": "Weiter",
